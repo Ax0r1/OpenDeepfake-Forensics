@@ -108,7 +108,7 @@ class ArchitectureAdapter:
                 self.device=dev; self.status="READY"
             except ImportError:
                 self.status="LOAD_FAILED"
-            except Exception as e:
+            except Exception:
                 self.status="LOAD_FAILED"
     def metadata(self):
         return {"name":self.name,"status":self.status,"device":self.device,
@@ -118,8 +118,14 @@ class ArchitectureAdapter:
             raise RuntimeError(f"{self.name}: {self.status}; supply a licensed TorchScript "
                                "checkpoint - no score is fabricated")
         import torch
-        with torch.no_grad():
-            out=self._model(torch.as_tensor(array,dtype=torch.float32))
+        try:
+            with torch.no_grad():
+                out=self._model(torch.as_tensor(array,dtype=torch.float32))
+        except RuntimeError as e:
+            if "out of memory" in str(e).lower():
+                if torch.cuda.is_available(): torch.cuda.empty_cache()
+                raise RuntimeError(f"{self.name}: OOM on {self.device}; reduce batch size (resolution unchanged)") from e
+            raise
         if isinstance(out,(tuple,list)): out=out[0]
         vals=out.detach().cpu().numpy().ravel().tolist()
         return {"score":round(interpret_logits(vals),4),"raw_output":vals,
@@ -131,3 +137,21 @@ class ArchitectureAdapter:
     def predict_waveform(self,samples,sample_rate=16000):
         if self.spec["modality"]!="audio": raise ValueError(f"{self.name} is not an audio model")
         return self.predict_array(preprocess_waveform(samples,self.spec,sample_rate))
+
+    def predict_batch_images(self,paths,batch_size=8):
+        """Memory-aware batching; halves batch on OOM, never changes resolution."""
+        results=[]; bs=max(1,batch_size); i=0
+        while i<len(paths):
+            chunk=paths[i:i+bs]
+            try:
+                import numpy as np
+                arr=np.concatenate([preprocess_image(p,self.spec) for p in chunk])
+                # TorchScript single-logit models may not batch; fall back per-item on shape error
+                try: results.append(self.predict_array(arr))
+                except Exception:
+                    for p in chunk: results.append(self.predict_image(p))
+                i+=bs
+            except RuntimeError as e:
+                if "OOM" in str(e) and bs>1: bs//=2; continue
+                raise
+        return results

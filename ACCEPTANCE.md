@@ -38,3 +38,16 @@ CLI hardware/providers/--advisory; Gemini/OpenAI/Anthropic/OpenAI-compatible
 advisory optional, core without keys.
 NOT VERIFIED: GPU/multi-GPU, licensed-dataset training/benchmarks, trained
 SyncNet, full C2PA crypto validation. No benchmark accuracy claimed.
+
+## Final repair pass 2 (v1.1.0 kept)
+PASS: training.train_fusion canonical 12-feature schema (was 8) with
+independent train/calibration/test splits, calibration persistence +
+reliability diagram; strict checkpoint schema validation; streaming dataset
+hashing, duplicate-content detection, group+identity union-find leakage-safe
+splitting, ratio validation, unknown-group refusal; adapter batch inference
+with OOM batch-halving (resolution unchanged); C2PA marker vs cryptographic
+validation explicitly distinguished; torch fine-tuning loop implemented
+(AMP/grad-accum/early-stop/resume).
+NOT RUN: torch training (no torch/GPU/licensed data here), GPU/multi-GPU,
+licensed-dataset benchmarks, trained SyncNet, full C2PA crypto validation.
+No checkpoints or benchmark metrics fabricated.

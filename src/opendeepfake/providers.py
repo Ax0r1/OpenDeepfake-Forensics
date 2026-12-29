@@ -34,7 +34,7 @@ def _post(url,headers,body):
     if u.scheme!="https": raise ValueError("provider endpoint must be https")
     req=urllib.request.Request(url,data=json.dumps(body).encode(),
         headers={"Content-Type":"application/json",**headers},method="POST")
-    with urllib.request.urlopen(req,timeout=60) as r:
+    with urllib.request.urlopen(req,timeout=60) as r:  # nosec B310 - scheme validated https above
         return json.loads(r.read().decode())
 
 def _summary(report):

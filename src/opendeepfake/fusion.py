@@ -21,7 +21,7 @@ def validate_checkpoint(model):
     if not model or not model.get("weights"): return False,"no weights"
     if len(model["weights"])!=len(FEATURE_SCHEMA):
         return False,f"dimension mismatch {len(model['weights'])} != {len(FEATURE_SCHEMA)}"
-    if model.get("feature_schema") not in (None,FEATURE_SCHEMA):
+    if model.get("feature_schema") != FEATURE_SCHEMA:
         return False,"feature schema mismatch"
     return True,"ok"
 def train_fusion(rows,labels,epochs=400,lr=0.3,seed=42):
@@ -152,3 +152,15 @@ def isotonic_fit(scores,labels):
             blocks.append([a[0],b[1],a[2]+b[2],a[3]+b[3]])
     return {"method":"isotonic",
             "points":[[round((b[0]+b[1])/2,6),round(b[2]/b[3],6)] for b in blocks]}
+
+def save_calibration(cal,path):
+    import json as _j
+    if not cal or cal.get("method") not in ("platt","temperature","isotonic"):
+        raise ValueError("invalid calibration object")
+    Path(path).write_text(_j.dumps(cal,indent=2)); return str(path)
+def load_calibration(path):
+    import json as _j
+    cal=_j.loads(Path(path).read_text())
+    if cal.get("method") not in ("platt","temperature","isotonic"):
+        raise ValueError("invalid calibration file")
+    return cal

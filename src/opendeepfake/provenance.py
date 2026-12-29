@@ -11,7 +11,7 @@ def analyze_provenance(path) -> dict:
     data = p.read_bytes()[: 8 * 1024 * 1024]
     result = {"file_hash_sha256": file_hash(p), "file_size": p.stat().st_size,
               "exif": {}, "xmp_present": b"<x:xmpmeta" in data or b"http://ns.adobe.com/xap/1.0/" in data,
-              "c2pa": {"status": "credential_unavailable", "markers": []},
+              "c2pa": {"status": "credential_unavailable", "markers": [], "validation_level": "marker_detection_only", "cryptographic_validation": "NOT_RUN", "signature_trust": "unknown"},
               "container_markers": []}
     # C2PA / JUMBF box markers in JPEG APP11 / MP4 uuid / PNG caBX.
     for marker in (b"c2pa", b"jumb", b"caBX", b"c2ma", b"c2cl"):
@@ -21,6 +21,7 @@ def analyze_provenance(path) -> dict:
         # Marker presence only; full manifest signature validation needs the
         # C2PA SDK + trust list, which is an operator deployment choice.
         result["c2pa"]["status"] = "credential_detected_unvalidated"
+        result["c2pa"]["cryptographic_validation"] = "NOT_RUN - requires c2pa-python + trust list"
         result["c2pa"]["note"] = ("C2PA markers found. Cryptographic manifest validation "
                                   "requires c2pa-python and a trust list; not claimed here.")
     for marker in (b"ftyp", b"moov", b"Exif", b"Photoshop", b"Adobe", b" Lavf", b"HandBrake"):
