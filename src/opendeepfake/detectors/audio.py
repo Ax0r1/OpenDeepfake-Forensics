@@ -123,6 +123,35 @@ def analyze_audio(path) -> ModuleResult:
                 for k, v in f.items() if not k.startswith("_")}
     suspicious = [s for s in f["segments"] if s["spectral_flatness"] > 0.45 and s["voiced_ratio"] > 0.3]
     evidence["suspicious_intervals"] = suspicious
+    evidence["dsp_heuristic_score"] = round(score, 4)
+    # Trained LFCC-MLP ensemble + DSP-logreg fusion, when its checkpoint
+    # is present. Falls back to the heuristic above; never fabricates.
+    try:
+        from ..audio_lfcc import lfcc_pooled, load_checkpoint, predict
+        ck = load_checkpoint()
+        if ck is not None:
+            x, sr = decode_wav(path)
+            pred = predict(ck, lfcc_pooled(x, sr), f)
+            evidence["trained_model"] = {
+                "name": ck.get("model"),
+                "lfcc_mlp_score": round(pred["lfcc_mlp_score"], 4),
+                "member_score_std": round(pred["member_score_std"], 4),
+                "dsp_logreg_score": (round(pred["dsp_logreg_score"], 4)
+                                     if pred["dsp_logreg_score"] is not None else None),
+                "fused_calibrated_score": round(pred["score"], 4),
+                "dev_threshold": ck.get("dev_threshold"),
+                "eval_metrics_subsample": ck.get("eval_metrics"),
+            }
+            return ModuleResult(
+                "audio", True, pred["score"], conf, evidence,
+                ["Trained LFCC-MLP ensemble + DSP fusion (ASVspoof 2019 LA, "
+                 "English TTS/VC); not AASIST/RawNet2/wav2vec and not proof. "
+                 "See docs/competition/BENCHMARK_RESULTS.md for measured error.",
+                 "Language, accent, codec and recording environment affect this score."],
+                "lfcc-mlp-ensemble+dsp-fusion (trained, ASVspoof 2019 LA)",
+                evidence_kind="trained_model", operational_classifier=True)
+    except Exception as e:  # noqa: BLE001 - heuristic fallback, reported
+        evidence["trained_model_error"] = type(e).__name__
     return ModuleResult("audio", True, score, conf, evidence,
         ["DSP heuristic evidence, not a pretrained AASIST/RawNet2/wav2vec model.",
          "Language, accent, codec and recording environment affect these statistics."],

@@ -212,17 +212,22 @@ acquisition helper (`scripts/download_data.py`), GPU training configs
 and a sealed-set benchmark protocol are in
 [docs/competition/PREP.md](docs/competition/PREP.md). Real training and
 sealed benchmarks require legally obtained datasets and a GPU.
-One real-data benchmark has been run: ASVspoof 2019 LA subsample
-(official partitions, unseen eval attacks) - DSP logistic regression
-ROC-AUC 0.831, EER 0.238; shipped heuristic AUC 0.517 (chance level).
+Real-data benchmarks have been run: ASVspoof 2019 LA subsample
+(official partitions, unseen eval attacks, identical seed-42 eval
+set) - integrated LFCC-MLP ensemble + DSP fusion ROC-AUC 0.857,
+EER 0.239; DSP logistic regression alone 0.831 / 0.238; shipped
+heuristic AUC 0.517 (chance level).
 See [docs/competition/BENCHMARK_RESULTS.md](docs/competition/BENCHMARK_RESULTS.md).
 
 ## Honest limits
 
 - **Only one subsampled audio benchmark exists** (ASVspoof 2019 LA,
   above). No image/video or full official-eval accuracy is claimed.
-- Detection signals are diagnostic DSP evidence, explicitly not trained
-  deepfake classifiers (`evidence_kind: diagnostic_signal`). Learned fusion
+- Image/video signals are diagnostic DSP evidence, not trained
+  classifiers (`evidence_kind: diagnostic_signal`). The audio score is
+  a small trained LFCC-MLP ensemble (ASVspoof 2019 LA English TTS/VC;
+  measured limits in the benchmark doc), not AASIST/RawNet2/wav2vec.
+  Learned fusion
   is trained on in-repo synthetic fixtures with held-out calibration;
   synthetic metrics are not detection accuracy.
   Pretrained-model adapters need licensed checkpoints supplied by the

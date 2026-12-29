@@ -51,3 +51,46 @@ required; DSP statistics alone do not generalise to every generator.
 - The shipped heuristic is at chance level on this data (AUC 0.517)
   and must not be presented as a validated spoof detector.
 - Image/video benchmarks remain NOT RUN (no licensed data here).
+
+## LFCC-MLP ensemble + DSP fusion (2026-12-29, same eval subset)
+
+A stronger trained audio model was then built and integrated as the
+default audio score (`src/opendeepfake/audio_lfcc.py`, checkpoint
+`checkpoints/audio_lfcc_mlp_asvspoof2019.json`, SHA-256
+`bff4c09aa54c59d715eee0375fb8b7d53c124d0299ae0ce245510eecdab4ab96`).
+Reproduce with `scripts/train_audio_lfcc.py` (same DataShare URL,
+`--work` pointing at the benchmark data directory). Machine-readable
+output: `benchmarks/asvspoof2019_la_lfcc_results.json`.
+
+- Front end: 224-d pooled LFCC (64 linear filters, 20 cepstra +
+  delta + delta-delta, voiced-frame mean/std, band statistics,
+  percentiles). Classifier: ensemble of 8 NumPy MLPs (hidden
+  64/128/256, dropout 0.3, Adam, class-balanced batches, early
+  stopping on dev AUC). No PyTorch/AASIST/RawNet2 was available in
+  this environment; this is a small neural model, not those systems.
+- Training set enlarged within the official train partition only:
+  all bonafide + 1,500 spoof per known attack A01-A06 (seed 42),
+  11,574 kept (2,575 bonafide / 8,999 spoof; 6 undecodable dropped).
+  Dev (600) and eval (994) are exactly the seed-42 subsamples above;
+  no dev/eval audio was trained on.
+- Fusion: `logit_mlp + 0.27 * dsp_logreg_z`, the ratio from
+  leave-one-attack-out stacking on the train partition (OOF AUC
+  MLP 0.963, DSP 0.695, stacked 0.964). Platt calibration and the
+  EER threshold come from dev only.
+
+| System | ROC-AUC | AP | EER | Balanced acc. | MCC | TPR@1%FPR |
+|---|---|---|---|---|---|---|
+| LFCC-MLP + DSP fusion (integrated) | **0.857** [0.830, 0.880] | **0.887** | 0.239 | 0.750 | **0.567** | 0.494 |
+| LFCC-MLP ensemble alone | 0.849 | 0.881 | 0.243 | 0.766 | 0.578 | 0.484 |
+| DSP logistic regression (above) | 0.831 | 0.875 | **0.238** | 0.731 | 0.465 | 0.478 |
+
+Dev fused AUC 0.997, EER 0.020. Per-attack fused AUC: A07/A08/A09/
+A16/A19 1.000, A11 0.977, A14 0.968, A15 0.884, A17 0.756, A10 0.721,
+A18 0.671, A13 0.650, **A12 0.520** — A12/A13 remain near chance for
+the LFCC model (the DSP model was better there: 0.794/0.978), while
+A17-A19 improved sharply over DSP (0.514/0.295/0.504). Honest summary:
+AUC/AP/MCC beat the DSP baseline on identical eval data; EER is
+essentially tied (0.239 vs 0.238), and ~24% equal error on unseen
+attacks is still far from competition-winning. A frame-level neural
+model (AASIST/RawNet2/wav2vec) trained on the full data remains the
+next step; it was NOT RUN here (no torch/GPU/licensed weights).

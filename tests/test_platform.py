@@ -157,7 +157,8 @@ class TestReportsRegistry(Tmp):
     def test_registry_honest_status(self):
         models = list_models()
         self.assertTrue(any(m["status"] == "diagnostic_operational" for m in models))
-        self.assertFalse(any(m.get("operational_classifier") for m in models))
+        self.assertEqual([m["name"] for m in models if m.get("operational_classifier")],
+                         ["lfcc-mlp-ensemble"])
         self.assertTrue(any(m["status"] == "CHECKPOINT_MISSING" for m in models))
         adapter = PretrainedAdapter("xception")
         with self.assertRaises(RuntimeError):

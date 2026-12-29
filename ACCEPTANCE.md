@@ -74,3 +74,12 @@ No checkpoints or benchmark metrics fabricated.
   (chance level, documented). See docs/competition/BENCHMARK_RESULTS.md.
 - NOT RUN: full official eval, image/video benchmarks, neural audio
   checkpoint benchmark (no licensed weights/GPU here).
+
+## LFCC-MLP audio model 2026-12-29 (ASVspoof 2019 LA, same eval subset)
+- PASS: trained LFCC-MLP ensemble (8 NumPy MLPs, enlarged official
+  train partition 11,574 kept) + DSP-logreg logit fusion integrated
+  as default audio score with bundled checkpoint; eval ROC-AUC 0.857
+  [0.830, 0.880], AP 0.887, EER 0.239 vs DSP baseline 0.831 / 0.875 /
+  0.238 on identical seed-42 eval data. AUC/AP/MCC improved; EER tied.
+- NOT RUN: AASIST/RawNet2/wav2vec (no torch/GPU/licensed weights),
+  full official eval, image/video benchmarks. No superiority claimed.

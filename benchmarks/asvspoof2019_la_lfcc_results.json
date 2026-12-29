@@ -1,0 +1,280 @@
+{
+  "benchmark": "ASVspoof 2019 LA (seed-42 dev/eval subsample, enlarged train)",
+  "dataset_license": "ODC-By 1.0 (Edinburgh DataShare, handle 10283/3336)",
+  "protocol": {
+    "seed": 42,
+    "dev_n": 600,
+    "eval_n": 994,
+    "train_n": 11574,
+    "train_bonafide": 2575,
+    "train_spoof": 8999,
+    "train_per_attack_cap": 1500,
+    "eval_attacks_unseen_in_train": true,
+    "full_official_eval": false,
+    "fusion": "logit_mlp + 0.27 * dsp_logreg_z (leave-one-attack-out stacking ratio)",
+    "calibration": "Platt on dev",
+    "threshold_from": "dev EER point"
+  },
+  "dev": {
+    "fused": {
+      "accuracy": 0.98,
+      "precision": 0.98,
+      "recall_sensitivity": 0.98,
+      "specificity": 0.98,
+      "f1": 0.98,
+      "fpr": 0.02,
+      "far": 0.02,
+      "frr": 0.02,
+      "fnr": 0.02,
+      "roc_auc": 0.9965888888888889,
+      "pr_auc": 0.9964229408788434,
+      "eer": 0.02,
+      "balanced_accuracy": 0.98,
+      "mcc": 0.96,
+      "average_precision": 0.9964229408788434,
+      "tpr_at_fpr_1pct": 0.8866666666666667,
+      "brier": 0.01872380957589109,
+      "ece": 0.022381996206962185,
+      "confusion": {
+        "tp": 294,
+        "fp": 6,
+        "tn": 294,
+        "fn": 6
+      },
+      "samples": 600,
+      "threshold": 0.7468959675835005
+    },
+    "lfcc_mlp": {
+      "accuracy": 0.975,
+      "precision": 0.9611650485436893,
+      "recall_sensitivity": 0.99,
+      "specificity": 0.96,
+      "f1": 0.9753694581280788,
+      "fpr": 0.04,
+      "far": 0.04,
+      "frr": 0.01,
+      "fnr": 0.01,
+      "roc_auc": 0.9963666666666666,
+      "pr_auc": 0.9961747782576936,
+      "eer": 0.02,
+      "balanced_accuracy": 0.975,
+      "mcc": 0.9504277887790924,
+      "average_precision": 0.9961747782576936,
+      "tpr_at_fpr_1pct": 0.87,
+      "brier": 0.020095554312111342,
+      "ece": 0.020191741293365373,
+      "confusion": {
+        "tp": 297,
+        "fp": 12,
+        "tn": 288,
+        "fn": 3
+      },
+      "samples": 600,
+      "threshold": 0.5
+    },
+    "dsp_logreg": {
+      "accuracy": 0.7666666666666667,
+      "precision": 0.7816901408450704,
+      "recall_sensitivity": 0.74,
+      "specificity": 0.7933333333333333,
+      "f1": 0.7602739726027398,
+      "fpr": 0.20666666666666667,
+      "far": 0.20666666666666667,
+      "frr": 0.26,
+      "fnr": 0.26,
+      "roc_auc": 0.8390777777777778,
+      "pr_auc": 0.871303658472679,
+      "eer": 0.23666666666666666,
+      "balanced_accuracy": 0.7666666666666666,
+      "mcc": 0.5340934738699313,
+      "average_precision": 0.871303658472679,
+      "tpr_at_fpr_1pct": 0.30666666666666664,
+      "brier": 0.16421926873202,
+      "ece": 0.08656038599711904,
+      "confusion": {
+        "tp": 222,
+        "fp": 62,
+        "tn": 238,
+        "fn": 78
+      },
+      "samples": 600,
+      "threshold": 0.4514036869106967
+    }
+  },
+  "eval": {
+    "fused": {
+      "accuracy": 0.7515090543259557,
+      "precision": 0.9695817490494296,
+      "recall_sensitivity": 0.5161943319838057,
+      "specificity": 0.984,
+      "f1": 0.6737120211360634,
+      "fpr": 0.016,
+      "far": 0.016,
+      "frr": 0.48380566801619435,
+      "fnr": 0.48380566801619435,
+      "roc_auc": 0.857417004048583,
+      "pr_auc": 0.8872174614716408,
+      "eer": 0.2388663967611336,
+      "balanced_accuracy": 0.7500971659919029,
+      "mcc": 0.566957728886847,
+      "average_precision": 0.8872174614716408,
+      "tpr_at_fpr_1pct": 0.4939271255060729,
+      "brier": 0.19546610097542627,
+      "ece": 0.18568234615989104,
+      "confusion": {
+        "tp": 255,
+        "fp": 8,
+        "tn": 492,
+        "fn": 239
+      },
+      "samples": 994,
+      "threshold": 0.7468959675835005
+    },
+    "lfcc_mlp": {
+      "accuracy": 0.7676056338028169,
+      "precision": 0.9311475409836065,
+      "recall_sensitivity": 0.5748987854251012,
+      "specificity": 0.958,
+      "f1": 0.7108886107634543,
+      "fpr": 0.042,
+      "far": 0.042,
+      "frr": 0.4251012145748988,
+      "fnr": 0.4251012145748988,
+      "roc_auc": 0.8488421052631578,
+      "pr_auc": 0.8809431086189535,
+      "eer": 0.242914979757085,
+      "balanced_accuracy": 0.7664493927125506,
+      "mcc": 0.5777416486612321,
+      "average_precision": 0.8809431086189535,
+      "tpr_at_fpr_1pct": 0.48380566801619435,
+      "brier": 0.20884438664263777,
+      "ece": 0.20005796309229046,
+      "confusion": {
+        "tp": 284,
+        "fp": 21,
+        "tn": 479,
+        "fn": 210
+      },
+      "samples": 994,
+      "threshold": 0.5
+    },
+    "dsp_logreg": {
+      "accuracy": 0.7484909456740443,
+      "precision": 0.7337164750957854,
+      "recall_sensitivity": 0.7753036437246964,
+      "specificity": 0.722,
+      "f1": 0.7539370078740156,
+      "fpr": 0.278,
+      "far": 0.278,
+      "frr": 0.22469635627530365,
+      "fnr": 0.22469635627530365,
+      "roc_auc": 0.8305384615384616,
+      "pr_auc": 0.8745351744511958,
+      "eer": 0.238,
+      "balanced_accuracy": 0.7486518218623481,
+      "mcc": 0.49792492556358053,
+      "average_precision": 0.8745351744511958,
+      "tpr_at_fpr_1pct": 0.4777327935222672,
+      "brier": 0.16370398020202084,
+      "ece": 0.10469798623487986,
+      "confusion": {
+        "tp": 383,
+        "fp": 139,
+        "tn": 361,
+        "fn": 111
+      },
+      "samples": 994,
+      "threshold": 0.4514036869106967
+    },
+    "fused_auc_cluster_bootstrap_ci": {
+      "metric": "roc_auc",
+      "groups": 67,
+      "low": 0.8296467674388442,
+      "high": 0.8803956458028052
+    },
+    "per_attack": {
+      "A07": {
+        "spoof_n": 38,
+        "fused_auc": 1.0,
+        "lfcc_mlp_auc": 0.9999473684210526,
+        "dsp_logreg_auc": 0.9963157894736843
+      },
+      "A08": {
+        "spoof_n": 38,
+        "fused_auc": 0.999578947368421,
+        "lfcc_mlp_auc": 0.999421052631579,
+        "dsp_logreg_auc": 0.9991578947368421
+      },
+      "A09": {
+        "spoof_n": 38,
+        "fused_auc": 0.9995263157894737,
+        "lfcc_mlp_auc": 0.9994736842105263,
+        "dsp_logreg_auc": 0.9397368421052632
+      },
+      "A10": {
+        "spoof_n": 38,
+        "fused_auc": 0.7209473684210527,
+        "lfcc_mlp_auc": 0.6891052631578948,
+        "dsp_logreg_auc": 0.9545789473684211
+      },
+      "A11": {
+        "spoof_n": 38,
+        "fused_auc": 0.9768421052631578,
+        "lfcc_mlp_auc": 0.9726315789473684,
+        "dsp_logreg_auc": 0.9581052631578947
+      },
+      "A12": {
+        "spoof_n": 38,
+        "fused_auc": 0.5204736842105263,
+        "lfcc_mlp_auc": 0.4985263157894737,
+        "dsp_logreg_auc": 0.7938421052631579
+      },
+      "A13": {
+        "spoof_n": 38,
+        "fused_auc": 0.6502105263157895,
+        "lfcc_mlp_auc": 0.6075789473684211,
+        "dsp_logreg_auc": 0.9784736842105263
+      },
+      "A14": {
+        "spoof_n": 38,
+        "fused_auc": 0.9680526315789474,
+        "lfcc_mlp_auc": 0.9617894736842105,
+        "dsp_logreg_auc": 0.9682631578947368
+      },
+      "A15": {
+        "spoof_n": 38,
+        "fused_auc": 0.8843157894736842,
+        "lfcc_mlp_auc": 0.8627894736842106,
+        "dsp_logreg_auc": 0.9884736842105263
+      },
+      "A16": {
+        "spoof_n": 38,
+        "fused_auc": 1.0,
+        "lfcc_mlp_auc": 1.0,
+        "dsp_logreg_auc": 0.9064736842105263
+      },
+      "A17": {
+        "spoof_n": 38,
+        "fused_auc": 0.756,
+        "lfcc_mlp_auc": 0.757578947368421,
+        "dsp_logreg_auc": 0.5141578947368421
+      },
+      "A18": {
+        "spoof_n": 38,
+        "fused_auc": 0.6708421052631579,
+        "lfcc_mlp_auc": 0.6864736842105263,
+        "dsp_logreg_auc": 0.2949473684210526
+      },
+      "A19": {
+        "spoof_n": 38,
+        "fused_auc": 0.9996315789473684,
+        "lfcc_mlp_auc": 0.9996315789473684,
+        "dsp_logreg_auc": 0.5044736842105263
+      }
+    }
+  },
+  "runtime_s": 184.1,
+  "limitations": [
+    "Subsample eval, not full 71k; English TTS/VC spoofing only; LFCC-MLP is not AASIST/RawNet2/wav2vec; scores are evidence indicators, not proof."
+  ]
+}
