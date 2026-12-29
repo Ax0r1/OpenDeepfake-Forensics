@@ -1,0 +1,248 @@
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="OpenDeepfake Forensics — Multimodal Deepfake Detection and Digital Media Forensics" width="100%">
+</p>
+
+<h1 align="center">OpenDeepfake Forensics</h1>
+
+<p align="center">
+  <strong>Open-source multimodal deepfake detection &amp; digital media forensics</strong><br>
+  Image · Video · Audio · Audio-Visual Consistency · Provenance · Explainable Evidence
+</p>
+
+<p align="center">
+  <a href="https://github.com/Ax0r1/OpenDeepfake-Forensics/actions"><img alt="CI" src="https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white"></a>
+  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-blue">
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white">
+  <img alt="Tests 20" src="https://img.shields.io/badge/tests-20%20passing-brightgreen">
+  <img alt="Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-green">
+  <img alt="Local first" src="https://img.shields.io/badge/processing-local--first-purple">
+</p>
+
+<p align="center">
+  <a href="#how-to-use-it">How to use it</a> ·
+  <a href="#detectors">Detectors</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#api-cli-and-dashboard">API / CLI / Dashboard</a> ·
+  <a href="#honest-limits">Honest limits</a> ·
+  <a href="#contributing">Contributing</a>
+</p>
+
+---
+
+> **Honesty first.** A model score is probabilistic evidence, never definitive
+> proof that media is authentic or manipulated. When evidence is weak,
+> missing or contradictory, OpenDeepfake Forensics returns
+> **INCONCLUSIVE** or **INSUFFICIENT_EVIDENCE** instead of guessing.
+
+## How to use it
+
+No cloud account and no media upload are required. Analysis runs locally by
+default.
+
+### 1. Install
+
+```bash
+git clone https://github.com/Ax0r1/OpenDeepfake-Forensics.git
+cd OpenDeepfake-Forensics
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -e .
+```
+
+`ffmpeg` is required for video and audio decoding. Optional extras:
+
+```bash
+pip install -e .[api]        # FastAPI
+pip install -e .[dashboard]  # Streamlit dashboard
+pip install -e .[ml]         # PyTorch stack for pretrained adapters / training
+```
+
+### 2. Analyse a file
+
+```bash
+opendeepfake analyze media photo.jpg
+opendeepfake analyze video clip.mp4 --fps 1 --out report.json --pdf report.pdf
+opendeepfake analyze audio voice.wav
+opendeepfake models list
+```
+
+### 3. Read the verdict correctly
+
+| Category | Meaning |
+|---|---|
+| `LIKELY_AUTHENTIC` | Available evidence is consistent with authentic media |
+| `POTENTIALLY_MANIPULATED` | Evidence indicates possible manipulation; investigate further |
+| `INCONCLUSIVE` | Evidence conflicts or sits near the decision boundary |
+| `INSUFFICIENT_EVIDENCE` | Not enough usable evidence to assess the media |
+
+Always inspect the module scores, suspicious frames/intervals, provenance
+status and limitations in the report — never rely on one number alone.
+
+## Detectors
+
+| Module | What it examines | Evidence produced |
+|---|---|---|
+| **Image** | Noise-residual consistency, error-level analysis, FFT high-frequency ratio, JPEG blockiness, channel correlation, face-region consistency | Image score, suspicious-region heatmap |
+| **Video** | Resource-aware frame sampling, per-frame analysis, temporal flicker, face/track consistency | Suspicious frames and time intervals mapped to the original timeline |
+| **Audio** | Voice activity, spectral flatness/centroid, mel-filterbank dynamics, pitch jitter | Suspicious audio intervals, waveform/spectrogram data |
+| **Audio-visual** | Audio envelope vs. visual motion-energy lag correlation | Synchronisation score with dubbing/delay caveats |
+| **Provenance** | SHA-256, EXIF/XMP/container metadata, C2PA/JUMBF credential markers | Independent provenance status — absence of C2PA is never treated as manipulation |
+| **Fusion** | Weighted fusion + learned logistic fusion, calibration, uncertainty, contradiction detection | Final category with missing-modality handling |
+
+Pretrained adapters for XceptionNet, EfficientNet, Vision Transformer,
+CNN+GRU, AASIST, RawNet2, wav2vec 2.0 and SyncNet-style analysis are
+implemented behind the model registry and require operator-supplied licensed
+checkpoints. No restricted weights are bundled; adapters raise a clear error
+rather than fabricating a score. See [MODEL_CARD.md](MODEL_CARD.md).
+
+## Architecture
+
+```text
+                         ┌──────────────────────────────┐
+  image / video / audio  │  Ingestion & validation      │
+  ─────────────────────► │  magic bytes · size · limits │
+                         └──────────────┬───────────────┘
+                                        │
+              ┌─────────────────────────┼─────────────────────────┐
+              ▼                         ▼                         ▼
+       ┌────────────┐           ┌────────────┐           ┌──────────────┐
+       │  Detectors │           │ Provenance │           │ Explainability│
+       │ image/video│           │ EXIF/XMP   │           │ heatmaps      │
+       │ audio / AV │           │ C2PA marker│           │ timelines     │
+       └─────┬──────┘           └─────┬──────┘           └──────┬───────┘
+             └────────────────────────┼─────────────────────────┘
+                                      ▼
+                         ┌──────────────────────────────┐
+                         │  Multimodal fusion           │
+                         │  weighted + learned          │
+                         │  calibration · uncertainty   │
+                         └──────────────┬───────────────┘
+                                        ▼
+                         JSON report · PDF forensic report
+```
+
+CLI, REST API and dashboard all share one service layer
+(`src/opendeepfake/service.py`), so every interface returns the same evidence
+schema. Details: [docs/architecture](docs/architecture/README.md).
+
+## API, CLI and dashboard
+
+### REST API
+
+```bash
+opendeepfake serve --port 8000
+curl -F file=@photo.jpg localhost:8000/api/v1/analyze
+```
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/v1/analyze` | Analyse any supported media file |
+| `POST /api/v1/analyze/image` | Image analysis |
+| `POST /api/v1/analyze/video` | Video analysis |
+| `POST /api/v1/analyze/audio` | Audio analysis |
+| `GET /api/v1/jobs/{job_id}` | Job status |
+| `GET /api/v1/reports/{analysis_id}` | Forensic report |
+| `GET /api/v1/models` | Model registry |
+| `GET /api/v1/health` | Health check |
+| `DELETE /api/v1/jobs/{job_id}` | Delete a job |
+
+Set `ODF_API_KEY` to require authentication on hosted deployments.
+See [docs/api](docs/api/README.md).
+
+### CLI
+
+```bash
+opendeepfake analyze image FILE
+opendeepfake analyze video FILE
+opendeepfake analyze audio FILE
+opendeepfake analyze media FILE
+opendeepfake evaluate --config CONFIG
+opendeepfake models list
+opendeepfake report export ANALYSIS_ID
+```
+
+### Dashboard
+
+```bash
+pip install -e .[dashboard]
+streamlit run app/dashboard/app.py
+```
+
+### Docker
+
+```bash
+docker compose up api
+```
+
+## Evaluation and datasets
+
+The evaluation framework implements accuracy, precision, recall, F1,
+ROC-AUC, PR-AUC, EER, expected calibration error, Brier score and bootstrap
+confidence intervals, with group-based splitting to prevent identity and
+source-video leakage.
+
+Dataset adapters are provided for FaceForensics++, DFDC, Celeb-DF,
+DeeperForensics-1.0, ASVspoof 2019/2021 and FakeAVCeleb. Restricted datasets
+are never redistributed; follow each dataset's licence and access process.
+See [docs/datasets](docs/datasets/README.md),
+[docs/evaluation](docs/evaluation/README.md) and [DATA_CARD.md](DATA_CARD.md).
+
+## Security and privacy
+
+- Local processing by default; no automatic external media uploads
+- Magic-byte file validation, size/duration limits, sanitised filenames
+- Path-traversal protection and restricted `ffmpeg` execution
+- Optional API-key authentication for hosted deployments
+- No face-identity recognition and no unnecessary biometric storage
+- Temporary-media cleanup and privacy-aware logging
+
+See [SECURITY.md](SECURITY.md) and
+[docs/security](docs/security/README.md).
+
+## Honest limits
+
+- **No benchmark accuracy is claimed in this release.** No licensed-dataset
+  training or cross-dataset evaluation has been performed yet; run the
+  evaluation framework on licensed data before making accuracy claims.
+- Operational detection is the documented signal-forensics engine.
+  Pretrained-model adapters need licensed checkpoints supplied by the
+  operator.
+- Compression, resizing, codecs, language/accent, dubbing, editing and scene
+  cuts affect every module.
+- C2PA support detects credential markers; full cryptographic validation
+  requires `c2pa-python` plus a trust list.
+- GPU execution is supported by the adapters (CUDA auto-selection) but was
+  not tested in the build environment.
+- Lip-sync mismatch alone is not proof of manipulation.
+
+## Repository map
+
+```text
+app/          API, CLI and dashboard entry points
+src/          Detectors, fusion, provenance, reporting, evaluation, training
+configs/      Versioned configuration
+datasets/     Dataset acquisition notes (no restricted data)
+docs/         Architecture, API, models, datasets, evaluation, security
+tests/        Unit, integration and security tests
+Dockerfile    Container image
+sbom.cdx.json CycloneDX software bill of materials
+```
+
+## Contributing
+
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Report vulnerabilities through the
+process in [SECURITY.md](SECURITY.md), not in a public issue.
+
+## License
+
+Apache License 2.0 for original project code — see [LICENSE](LICENSE).
+
+Dependencies, datasets and model checkpoints keep their own licences; see
+[docs/security/license-inventory.md](docs/security/license-inventory.md).
+
+---
+
+<p align="center">
+  Built by <strong>Mhd.A.Blooshi</strong> · Evidence over hype · INCONCLUSIVE is an honest answer
+</p>

@@ -1,0 +1,3 @@
+{"fps": 1.0, "max_frames": 120, "device": "auto",
+ "fusion": {"weighted": 0.6, "learned": 0.4},
+ "thresholds": {"manipulated": 0.60, "authentic": 0.40}}

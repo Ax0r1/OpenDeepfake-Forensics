@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+checkpoints/*.pt
+checkpoints/*.pth
+datasets/*
+!datasets/README.md
+artifacts/*
+!artifacts/.gitkeep
+*.egg-info/

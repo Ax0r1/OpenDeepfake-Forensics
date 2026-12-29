@@ -1,0 +1,13 @@
+services:
+  api:
+    build: .
+    ports: ["8000:8000"]
+    environment: ["ODF_API_KEY=${ODF_API_KEY:-}"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    mem_limit: 2g
+  dashboard:
+    build: .
+    command: ["python", "-m", "streamlit", "run", "app/dashboard/app.py", "--server.port", "8501"]
+    ports: ["8501:8501"]
+    profiles: ["dashboard"]
