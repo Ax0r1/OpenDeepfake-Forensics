@@ -211,14 +211,16 @@ comparison harness (`opendeepfake compare`), legal dataset/checkpoint
 acquisition helper (`scripts/download_data.py`), GPU training configs
 and a sealed-set benchmark protocol are in
 [docs/competition/PREP.md](docs/competition/PREP.md). Real training and
-sealed benchmarks require legally obtained datasets and a GPU; they
-are NOT RUN in the build environment and no result is claimed.
+sealed benchmarks require legally obtained datasets and a GPU.
+One real-data benchmark has been run: ASVspoof 2019 LA subsample
+(official partitions, unseen eval attacks) - DSP logistic regression
+ROC-AUC 0.831, EER 0.238; shipped heuristic AUC 0.517 (chance level).
+See [docs/competition/BENCHMARK_RESULTS.md](docs/competition/BENCHMARK_RESULTS.md).
 
 ## Honest limits
 
-- **No benchmark accuracy is claimed in this release.** No licensed-dataset
-  training or cross-dataset evaluation has been performed yet; run the
-  evaluation framework on licensed data before making accuracy claims.
+- **Only one subsampled audio benchmark exists** (ASVspoof 2019 LA,
+  above). No image/video or full official-eval accuracy is claimed.
 - Detection signals are diagnostic DSP evidence, explicitly not trained
   deepfake classifiers (`evidence_kind: diagnostic_signal`). Learned fusion
   is trained on in-repo synthetic fixtures with held-out calibration;

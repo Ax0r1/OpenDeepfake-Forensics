@@ -37,14 +37,15 @@ def roc_auc(scores, labels):
     return wins / (len(pos) * len(neg))
 
 def pr_auc(scores, labels):
-    order = sorted(zip(scores, labels), reverse=True)
+    """Step-wise average precision with tied scores grouped at one
+    threshold (sorting ties by label would inflate AP)."""
     total_pos = sum(labels)
     if not total_pos:
         return None
     tp = fp = 0; prev_r = 0.0; area = 0.0
-    for _, y in order:
-        if y: tp += 1
-        else: fp += 1
+    for t in sorted(set(scores), reverse=True):
+        group = [y for s, y in zip(scores, labels) if s == t]
+        tp += sum(group); fp += len(group) - sum(group)
         r = tp / total_pos; p = tp / (tp + fp)
         area += p * (r - prev_r); prev_r = r
     return area

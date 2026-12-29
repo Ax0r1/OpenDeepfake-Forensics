@@ -66,3 +66,11 @@ No checkpoints or benchmark metrics fabricated.
 ## Competition prep (2026-12-29)
 - PASS: ensemble/TTA, robustness augmentation, competitor comparison harness (identical ids, coverage flag, paired AUC-diff CI), legal download helper (gates never bypassed), GPU training configs, sealed-set protocol. 60 tests passed.
 - NOT RUN: real training / sealed benchmarks - no GPU or licensed datasets in build environment. No superiority claimed.
+
+## Benchmark run 2026-12-29 (ASVspoof 2019 LA, subsampled)
+- PASS: real-data audio benchmark executed (official partitions, seed 42;
+  train 1988 / dev 600 / eval 994). DSP logistic regression eval
+  ROC-AUC 0.831 [0.803, 0.854], EER 0.238; shipped heuristic AUC 0.517
+  (chance level, documented). See docs/competition/BENCHMARK_RESULTS.md.
+- NOT RUN: full official eval, image/video benchmarks, neural audio
+  checkpoint benchmark (no licensed weights/GPU here).

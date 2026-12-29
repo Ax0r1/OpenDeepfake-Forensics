@@ -99,3 +99,9 @@ class TestOOD(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestAveragePrecisionTies(unittest.TestCase):
+    def test_tied_scores_not_inflated(self):
+        from opendeepfake.evaluation import average_precision
+        # All tied: AP must equal prevalence, not 1.0.
+        self.assertAlmostEqual(average_precision([0.5]*4, [1,0,1,0]), 0.5)

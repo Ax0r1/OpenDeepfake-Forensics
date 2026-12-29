@@ -1,0 +1,280 @@
+{
+  "benchmark": "ASVspoof 2019 LA (subsampled, official partitions)",
+  "dataset_license": "ODC-By 1.0 (Edinburgh DataShare, handle 10283/3336)",
+  "archive_sha256": "remote-range-subset",
+  "protocol": {
+    "seed": 42,
+    "sizes_requested": {
+      "train": [
+        1000,
+        1000
+      ],
+      "dev": [
+        300,
+        300
+      ],
+      "eval": [
+        500,
+        500
+      ]
+    },
+    "kept": {
+      "train": 1988,
+      "dev": 600,
+      "eval": 994
+    },
+    "threshold_from": "dev EER point",
+    "calibration": "Platt on dev (logreg only)",
+    "eval_attacks_unseen_in_train": true,
+    "full_official_eval": false
+  },
+  "features": [
+    "voiced_ratio",
+    "spectral_flatness_mean",
+    "spectral_flatness_std",
+    "centroid_mean_hz",
+    "centroid_cv",
+    "mel_delta_std",
+    "pitch_jitter",
+    "rms",
+    "duration_s"
+  ],
+  "logreg_checkpoint": {
+    "mu": [
+      0.38893544090519616,
+      0.13205919930078255,
+      0.19198309514482878,
+      1164.4444134952346,
+      0.6615732529040397,
+      1.3501728936583337,
+      0.16040978262641753,
+      0.11964517706884206,
+      3.3977605633802788
+    ],
+    "sd": [
+      0.11334611821239961,
+      0.04758873036706465,
+      0.023811450173310687,
+      308.5508944675678,
+      0.12426184878583671,
+      0.23214615495743485,
+      0.14813621759676668,
+      0.029884022265254263,
+      1.2519594282414888
+    ],
+    "w": [
+      0.6980535931524529,
+      -1.0856552508306554,
+      -0.19978706207074887,
+      0.33775489785510476,
+      0.6618263347196709,
+      -0.18486211828197546,
+      0.05761587885530207,
+      -0.34509865436765536,
+      -0.09831359337147312
+    ],
+    "b": 0.04521450340020896,
+    "platt_a": 1.1819255633231205,
+    "platt_b": 0.17149347208696916,
+    "dev_threshold": 0.4514036869106967
+  },
+  "dev": {
+    "logreg": {
+      "accuracy": 0.7633333333333333,
+      "precision": 0.7633333333333333,
+      "recall_sensitivity": 0.7633333333333333,
+      "specificity": 0.7633333333333333,
+      "f1": 0.7633333333333333,
+      "fpr": 0.23666666666666666,
+      "far": 0.23666666666666666,
+      "frr": 0.23666666666666666,
+      "fnr": 0.23666666666666666,
+      "roc_auc": 0.8390777777777778,
+      "pr_auc": 0.871303658472679,
+      "eer": 0.23666666666666666,
+      "balanced_accuracy": 0.7633333333333333,
+      "mcc": 0.5266666666666666,
+      "average_precision": 0.871303658472679,
+      "tpr_at_fpr_1pct": 0.30666666666666664,
+      "brier": 0.16137019866232485,
+      "ece": 0.08008494012744409,
+      "confusion": {
+        "tp": 229,
+        "fp": 71,
+        "tn": 229,
+        "fn": 71
+      },
+      "samples": 600,
+      "threshold": 0.4514036869106967
+    },
+    "heuristic": {
+      "accuracy": 0.5016666666666667,
+      "precision": 0.5294117647058824,
+      "recall_sensitivity": 0.03,
+      "specificity": 0.9733333333333334,
+      "f1": 0.05678233438485804,
+      "fpr": 0.02666666666666667,
+      "far": 0.02666666666666667,
+      "frr": 0.97,
+      "fnr": 0.97,
+      "roc_auc": 0.5019,
+      "pr_auc": 0.5096128871128871,
+      "eer": 0.4991423670668954,
+      "balanced_accuracy": 0.5016666666666667,
+      "mcc": 0.010044799257822758,
+      "average_precision": 0.5096128871128871,
+      "tpr_at_fpr_1pct": 0.02666666666666667,
+      "brier": 0.3596874049766346,
+      "ece": 0.33152896374176827,
+      "confusion": {
+        "tp": 9,
+        "fp": 8,
+        "tn": 292,
+        "fn": 291
+      },
+      "samples": 600,
+      "threshold": 0.16945810681128035
+    }
+  },
+  "eval": {
+    "logreg_dsp": {
+      "accuracy": 0.7303822937625755,
+      "precision": 0.703971119133574,
+      "recall_sensitivity": 0.7894736842105263,
+      "specificity": 0.672,
+      "f1": 0.7442748091603053,
+      "fpr": 0.328,
+      "far": 0.328,
+      "frr": 0.21052631578947367,
+      "fnr": 0.21052631578947367,
+      "roc_auc": 0.8305384615384616,
+      "pr_auc": 0.8745351744511958,
+      "eer": 0.238,
+      "balanced_accuracy": 0.7307368421052631,
+      "mcc": 0.46453045953764255,
+      "average_precision": 0.8745351744511958,
+      "tpr_at_fpr_1pct": 0.4777327935222672,
+      "brier": 0.16704356769786013,
+      "ece": 0.11534124033302007,
+      "confusion": {
+        "tp": 390,
+        "fp": 164,
+        "tn": 336,
+        "fn": 104
+      },
+      "samples": 994,
+      "threshold": 0.4514036869106967
+    },
+    "heuristic_shipped": {
+      "accuracy": 0.5201207243460765,
+      "precision": 0.7428571428571429,
+      "recall_sensitivity": 0.05263157894736842,
+      "specificity": 0.982,
+      "f1": 0.09829867674858224,
+      "fpr": 0.018,
+      "far": 0.018,
+      "frr": 0.9473684210526315,
+      "fnr": 0.9473684210526315,
+      "roc_auc": 0.5174736842105263,
+      "pr_auc": 0.5172296791361541,
+      "eer": 0.4910251513994217,
+      "balanced_accuracy": 0.5173157894736842,
+      "mcc": 0.09394581611616266,
+      "average_precision": 0.5172296791361541,
+      "tpr_at_fpr_1pct": 0.04048582995951417,
+      "brier": 0.35702717887609253,
+      "ece": 0.32810157712406596,
+      "confusion": {
+        "tp": 26,
+        "fp": 9,
+        "tn": 491,
+        "fn": 468
+      },
+      "samples": 994,
+      "threshold": 0.16945810681128035
+    },
+    "logreg_auc_cluster_bootstrap_ci": {
+      "metric": "roc_auc",
+      "groups": 67,
+      "low": 0.8030927537308199,
+      "high": 0.8542638383063915
+    },
+    "heuristic_auc_cluster_bootstrap_ci": {
+      "metric": "roc_auc",
+      "groups": 67,
+      "low": 0.5034115448128187,
+      "high": 0.5297325547866205
+    },
+    "per_attack": {
+      "A07": {
+        "spoof_n": 38,
+        "logreg_auc": 0.9963157894736843,
+        "heuristic_auc": 0.6375
+      },
+      "A08": {
+        "spoof_n": 38,
+        "logreg_auc": 0.9991578947368421,
+        "heuristic_auc": 0.5443157894736842
+      },
+      "A09": {
+        "spoof_n": 38,
+        "logreg_auc": 0.9397368421052632,
+        "heuristic_auc": 0.5301842105263158
+      },
+      "A10": {
+        "spoof_n": 38,
+        "logreg_auc": 0.9545789473684211,
+        "heuristic_auc": 0.5041842105263158
+      },
+      "A11": {
+        "spoof_n": 38,
+        "logreg_auc": 0.9581052631578947,
+        "heuristic_auc": 0.491
+      },
+      "A12": {
+        "spoof_n": 38,
+        "logreg_auc": 0.7938421052631579,
+        "heuristic_auc": 0.5173684210526316
+      },
+      "A13": {
+        "spoof_n": 38,
+        "logreg_auc": 0.9784736842105263,
+        "heuristic_auc": 0.491
+      },
+      "A14": {
+        "spoof_n": 38,
+        "logreg_auc": 0.9682631578947368,
+        "heuristic_auc": 0.491
+      },
+      "A15": {
+        "spoof_n": 38,
+        "logreg_auc": 0.9884736842105263,
+        "heuristic_auc": 0.491
+      },
+      "A16": {
+        "spoof_n": 38,
+        "logreg_auc": 0.9064736842105263,
+        "heuristic_auc": 0.491
+      },
+      "A17": {
+        "spoof_n": 38,
+        "logreg_auc": 0.5141578947368421,
+        "heuristic_auc": 0.5432105263157895
+      },
+      "A18": {
+        "spoof_n": 38,
+        "logreg_auc": 0.2949473684210526,
+        "heuristic_auc": 0.5043947368421052
+      },
+      "A19": {
+        "spoof_n": 38,
+        "logreg_auc": 0.5044736842105263,
+        "heuristic_auc": 0.491
+      }
+    }
+  },
+  "runtime_s": 57.2,
+  "limitations": [
+    "Subsample, not full 71k eval; CPU DSP features only, no AASIST/RawNet2/wav2vec checkpoint; scores are evidence indicators, not proof."
+  ]
+}
