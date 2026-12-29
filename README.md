@@ -11,9 +11,9 @@
 
 <p align="center">
   <a href="https://github.com/Ax0r1/OpenDeepfake-Forensics/actions"><img alt="CI" src="https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white"></a>
-  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-blue">
+  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.1.0-blue">
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white">
-  <img alt="Tests 20" src="https://img.shields.io/badge/tests-20%20passing-brightgreen">
+  <img alt="Tests 20" src="https://img.shields.io/badge/tests-31%20passing-brightgreen">
   <img alt="Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-green">
   <img alt="Local first" src="https://img.shields.io/badge/processing-local--first-purple">
 </p>
@@ -156,9 +156,14 @@ opendeepfake analyze image FILE
 opendeepfake analyze video FILE
 opendeepfake analyze audio FILE
 opendeepfake analyze media FILE
-opendeepfake evaluate --config CONFIG
-opendeepfake models list
+opendeepfake models list | models inspect NAME
+opendeepfake train fusion-synthetic
+opendeepfake evaluate --scores scores.json
+opendeepfake benchmark --scores scores.json
+opendeepfake datasets validate|split|list
+opendeepfake competition predict --manifest samples.csv --out submission.csv
 opendeepfake report export ANALYSIS_ID
+opendeepfake system
 ```
 
 ### Dashboard
@@ -204,7 +209,10 @@ See [SECURITY.md](SECURITY.md) and
 - **No benchmark accuracy is claimed in this release.** No licensed-dataset
   training or cross-dataset evaluation has been performed yet; run the
   evaluation framework on licensed data before making accuracy claims.
-- Operational detection is the documented signal-forensics engine.
+- Detection signals are diagnostic DSP evidence, explicitly not trained
+  deepfake classifiers (`evidence_kind: diagnostic_signal`). Learned fusion
+  is trained on in-repo synthetic fixtures with held-out calibration;
+  synthetic metrics are not detection accuracy.
   Pretrained-model adapters need licensed checkpoints supplied by the
   operator.
 - Compression, resizing, codecs, language/accent, dubbing, editing and scene

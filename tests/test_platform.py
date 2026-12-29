@@ -1,17 +1,17 @@
-import io, json, math, struct, subprocess, sys, tempfile, unittest, wave
+import json, math, subprocess, sys, tempfile, unittest, wave
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from opendeepfake.security import validate_file, sanitize_filename, safe_join, ValidationError
 from opendeepfake.service import analyze
 from opendeepfake.fusion import fuse, calibrate
-from opendeepfake.evaluation import metrics, roc_auc, bootstrap_ci
+from opendeepfake.evaluation import metrics, bootstrap_ci
 from opendeepfake.datasets import DatasetAdapter
 from opendeepfake.training import train_logistic, predict, train_fusion
 from opendeepfake.reporting import write_pdf
 from opendeepfake.provenance import analyze_provenance
 from opendeepfake.registry import list_models, PretrainedAdapter
-from opendeepfake.explainability import save_heatmap, waveform_points
+from opendeepfake.explainability import waveform_points
 
 def make_image(path, spliced=False):
     from PIL import Image
@@ -141,7 +141,7 @@ class TestDatasetsTraining(Tmp):
     def test_train_fusion_checkpoint(self):
         rows = [{"image": 0.1, "audio": 0.2}, {"image": 0.9}, {"image": 0.85, "audio": 0.8},
                 {"audio": 0.1}, {"image": 0.2, "audio": 0.1}, {"image": 0.95, "audio": 0.9}]
-        out = train_fusion(rows, [0,1,1,0,0,1], self.dir / "ckpt")
+        train_fusion(rows, [0,1,1,0,0,1], self.dir / "ckpt")
         self.assertTrue((self.dir / "ckpt" / "fusion_checkpoint.json").is_file())
         self.assertTrue((self.dir / "ckpt" / "MODEL_CARD.md").is_file())
 
@@ -156,7 +156,8 @@ class TestReportsRegistry(Tmp):
         json.loads(rep.to_json())
     def test_registry_honest_status(self):
         models = list_models()
-        self.assertTrue(any(m["status"] == "operational" for m in models))
+        self.assertTrue(any(m["status"] == "diagnostic_operational" for m in models))
+        self.assertFalse(any(m.get("operational_classifier") for m in models))
         self.assertTrue(any(m["status"] == "weights_not_bundled" for m in models))
         adapter = PretrainedAdapter("xception")
         with self.assertRaises(RuntimeError):

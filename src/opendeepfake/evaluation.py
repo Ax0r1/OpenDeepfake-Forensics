@@ -24,7 +24,7 @@ def metrics(scores, labels, threshold=0.5):
             "fpr": fp / (fp + tn) if fp + tn else 0.0,
             "fnr": fn / (fn + tp) if fn + tp else 0.0,
             "roc_auc": roc_auc(scores, labels), "pr_auc": pr_auc(scores, labels),
-            "eer": eer(scores, labels), "brier": brier(scores, labels),
+            "eer": eer(scores, labels), "balanced_accuracy": balanced_accuracy(scores, labels, threshold), "mcc": mcc(scores, labels, threshold), "average_precision": average_precision(scores, labels), "tpr_at_fpr_1pct": tpr_at_fpr(scores, labels, 0.01), "brier": brier(scores, labels),
             "ece": ece(scores, labels), "confusion": c, "samples": n,
             "threshold": threshold}
 
@@ -89,3 +89,102 @@ def bootstrap_ci(scores, labels, metric="roc_auc", seed=42, rounds=200):
     vals.sort()
     return {"metric": metric, "low": vals[int(0.025 * len(vals))],
             "high": vals[min(len(vals) - 1, int(0.975 * len(vals)))]}
+
+# --- competition-grade additions (correct definitions) ---
+def balanced_accuracy(scores, labels, threshold=0.5):
+    c = confusion(scores, labels, threshold)
+    tpr = c["tp"]/(c["tp"]+c["fn"]) if c["tp"]+c["fn"] else 0.0
+    tnr = c["tn"]/(c["tn"]+c["fp"]) if c["tn"]+c["fp"] else 0.0
+    return (tpr+tnr)/2
+
+def mcc(scores, labels, threshold=0.5):
+    c = confusion(scores, labels, threshold)
+    den = math.sqrt((c["tp"]+c["fp"])*(c["tp"]+c["fn"])*(c["tn"]+c["fp"])*(c["tn"]+c["fn"]))
+    return ((c["tp"]*c["tn"]-c["fp"]*c["fn"])/den) if den else 0.0
+
+def average_precision(scores, labels):
+    """Step-wise AP (area under PR step curve). pr_auc above is this AP;
+    it is NOT trapezoidal PR-AUC - named correctly here."""
+    return pr_auc(scores, labels)
+
+def tpr_at_fpr(scores, labels, max_fpr=0.01):
+    best = 0.0
+    for t in sorted(set(scores), reverse=True):
+        c = confusion(scores, labels, t)
+        fpr = c["fp"]/(c["fp"]+c["tn"]) if c["fp"]+c["tn"] else 0.0
+        tpr = c["tp"]/(c["tp"]+c["fn"]) if c["tp"]+c["fn"] else 0.0
+        if fpr <= max_fpr:
+            best = max(best, tpr)
+    return best
+
+def det_curve(scores, labels):
+    pts = []
+    for t in sorted(set(scores)):
+        c = confusion(scores, labels, t)
+        pts.append({"threshold": t,
+                    "fpr": c["fp"]/(c["fp"]+c["tn"]) if c["fp"]+c["tn"] else 0.0,
+                    "fnr": c["fn"]/(c["fn"]+c["tp"]) if c["fn"]+c["tp"] else 0.0})
+    return pts
+
+def eer_with_threshold(scores, labels):
+    best = (1.0, 0.5, 0.0)
+    for t in sorted(set([0.0]+list(scores)+[1.0])):
+        c = confusion(scores, labels, t)
+        fpr = c["fp"]/(c["fp"]+c["tn"]) if c["fp"]+c["tn"] else 0.0
+        fnr = c["fn"]/(c["fn"]+c["tp"]) if c["fn"]+c["tp"] else 0.0
+        if abs(fpr-fnr) < best[0]:
+            best = (abs(fpr-fnr), t, (fpr+fnr)/2)
+    return {"eer": best[2], "threshold": best[1]}
+
+def min_dcf(scores, labels, p_target=0.01, c_miss=1.0, c_fa=1.0):
+    """Minimum detection cost (ASVspoof-style, without tandem t-DCF terms)."""
+    best = float("inf")
+    for t in sorted(set([0.0]+list(scores)+[1.0])):
+        c = confusion(scores, labels, t)
+        fnr = c["fn"]/(c["fn"]+c["tp"]) if c["fn"]+c["tp"] else 0.0
+        fpr = c["fp"]/(c["fp"]+c["tn"]) if c["fp"]+c["tn"] else 0.0
+        best = min(best, c_miss*p_target*fnr + c_fa*(1-p_target)*fpr)
+    norm = min(c_miss*p_target, c_fa*(1-p_target))
+    return {"min_dcf": best, "min_dcf_normalized": best/norm if norm else None}
+
+def reliability_diagram(scores, labels, bins=10):
+    out = []
+    for b in range(bins):
+        idx = [i for i, s in enumerate(scores)
+               if b/bins <= s < (b+1)/bins or (b == bins-1 and s == 1.0)]
+        out.append({"bin": [b/bins, (b+1)/bins], "count": len(idx),
+                    "mean_score": sum(scores[i] for i in idx)/len(idx) if idx else None,
+                    "positive_rate": sum(labels[i] for i in idx)/len(idx) if idx else None})
+    return out
+
+def risk_coverage(scores, labels):
+    order = sorted(range(len(scores)), key=lambda i: -abs(scores[i]-0.5))
+    out = []
+    for k in range(1, len(order)+1):
+        idx = order[:k]
+        err = sum(1 for i in idx if (scores[i] >= 0.5) != bool(labels[i]))/k
+        out.append({"coverage": k/len(order), "risk": err})
+    return out
+
+def group_bootstrap_ci(scores, labels, groups, metric="roc_auc", seed=42, rounds=200):
+    """Cluster bootstrap: resample groups, not samples (identity/source-safe)."""
+    import random
+    rng = random.Random(seed)
+    uniq = sorted(set(groups)); vals = []
+    by_group = {g: [i for i in range(len(scores)) if groups[i] == g] for g in uniq}
+    for _ in range(rounds):
+        idx = []
+        for _ in range(len(uniq)):
+            idx += by_group[rng.choice(uniq)]
+        s = [scores[i] for i in idx]; y = [labels[i] for i in idx]
+        if len(set(y)) < 2:
+            continue
+        v = metrics(s, y).get(metric)
+        if v is not None:
+            vals.append(v)
+    if not vals:
+        return None
+    vals.sort()
+    return {"metric": metric, "groups": len(uniq),
+            "low": vals[int(0.025*(len(vals)-1))],
+            "high": vals[int(0.975*(len(vals)-1))]}

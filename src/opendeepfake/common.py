@@ -1,10 +1,9 @@
 """Shared types. Scores are evidence indicators, never proof."""
 from __future__ import annotations
-import hashlib, json, math, time, uuid
+import hashlib, json, math, uuid
 from dataclasses import dataclass, field, asdict
-from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 CATEGORIES = ("LIKELY_AUTHENTIC", "POTENTIALLY_MANIPULATED", "INCONCLUSIVE", "INSUFFICIENT_EVIDENCE")
 
 def clamp(x, lo=0.0, hi=1.0):
@@ -33,6 +32,11 @@ class ModuleResult:
     limitations: list = field(default_factory=list)
     method: str = ""
     model_version: str = VERSION
+    # DSP signal statistics are diagnostic evidence, NOT a trained
+    # deepfake classifier. Only a validated pretrained model may set
+    # evidence_kind="trained_model" / operational_classifier=True.
+    evidence_kind: str = "diagnostic_signal"
+    operational_classifier: bool = False
     def to_dict(self):
         d = asdict(self)
         if d["score"] is not None:

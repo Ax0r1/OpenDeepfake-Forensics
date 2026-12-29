@@ -1,0 +1,29 @@
+# Acceptance checklist (honest, v1.1.0)
+
+Done and tested:
+- [x] DSP signals labelled diagnostic-only; no operational-classifier claim
+- [x] Learned fusion trained on in-repo synthetic fixtures + calibration
+      (Platt/temperature/isotonic, held-out calibration split)
+- [x] Architecture-specific adapters (Xception/EfficientNet/ViT/CNN-GRU/
+      AASIST/RawNet2/wav2vec2/SyncNet) with preprocessing + output contracts
+- [x] Persistent bounded SQLite jobs, owner authorization, retention
+- [x] FastAPI single API implementation, consistent auth, rate limiting
+- [x] Dashboard pages (overview/media/video/audio/AV/models/training/
+      benchmark/reports), no mock results
+- [x] CLI: analyze/models/train/evaluate/benchmark/datasets/report/system/
+      competition/serve
+- [x] Competition adapter CSV/JSON + reproducibility manifest
+- [x] Metrics: balanced accuracy, MCC, AP, TPR@FPR, DET, EER+threshold,
+      minDCF, reliability, risk-coverage, group bootstrap
+- [x] CI ruff + bandit blocking (no `|| true`) - workflow file must be
+      updated by repo owner (Muse has no Workflows permission)
+- [x] Docker image installs api+dashboard extras
+
+Not done / unavailable (not claimed):
+- [ ] Fine-tuned primary detectors on licensed datasets (FaceForensics++,
+      DFDC, Celeb-DF, ASVspoof, FakeAVCeleb) - access/licence + GPU required
+- [ ] Cross-dataset / unseen-generator benchmark results - none measured
+- [ ] GPU execution test - no GPU in build environment
+- [ ] Full C2PA cryptographic validation - marker detection only
+- [ ] Trained SyncNet lip-sync model - envelope/motion diagnostic only
+- [ ] PostgreSQL/Celery/Redis production deployment - SQLite supported

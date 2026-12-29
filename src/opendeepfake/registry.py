@@ -6,21 +6,20 @@ checkpoints when PyTorch + weights are present; otherwise they report
 unavailable and the signal-forensics detectors carry the analysis.
 No adapter ever fabricates a score."""
 from __future__ import annotations
-import hashlib, json
-from pathlib import Path
+import hashlib
 
 MODELS = [
  {"name":"signal-image-forensics","version":"1.0.0","architecture":"noise/ELA/FFT/blockiness DSP",
-  "modality":"image","status":"operational","license":"Apache-2.0 (this project)",
+  "modality":"image","status":"diagnostic_operational","evidence_kind":"diagnostic_signal","operational_classifier":False,"license":"Apache-2.0 (this project)",
   "training_data":"none (documented heuristics)","limitations":"compression/resize sensitive"},
  {"name":"signal-audio-forensics","version":"1.0.0","architecture":"spectral/mel/pitch DSP",
-  "modality":"audio","status":"operational","license":"Apache-2.0 (this project)",
+  "modality":"audio","status":"diagnostic_operational","evidence_kind":"diagnostic_signal","operational_classifier":False,"license":"Apache-2.0 (this project)",
   "training_data":"none (documented heuristics)","limitations":"codec/language/accent sensitive"},
  {"name":"frame-temporal-video","version":"1.0.0","architecture":"per-frame DSP + temporal flicker",
-  "modality":"video","status":"operational","license":"Apache-2.0 (this project)",
+  "modality":"video","status":"diagnostic_operational","evidence_kind":"diagnostic_signal","operational_classifier":False,"license":"Apache-2.0 (this project)",
   "training_data":"none","limitations":"sampling may miss brief edits"},
  {"name":"av-envelope-motion","version":"1.0.0","architecture":"envelope/motion lag correlation",
-  "modality":"audio_visual","status":"operational","license":"Apache-2.0 (this project)",
+  "modality":"audio_visual","status":"diagnostic_operational","evidence_kind":"diagnostic_signal","operational_classifier":False,"license":"Apache-2.0 (this project)",
   "training_data":"none","limitations":"dubbing/editing cause mismatch"},
  {"name":"xception","version":"adapter-1.0","architecture":"XceptionNet (PyTorch)",
   "modality":"image","status":"weights_not_bundled","license":"operator must verify checkpoint license",
@@ -50,7 +49,21 @@ MODELS = [
 ]
 
 def list_models():
-    return MODELS
+    from .adapters import SPECS
+    out=[]
+    for m in MODELS:
+        d=dict(m)
+        if d["name"] in SPECS:
+            d.update({k:v for k,v in SPECS[d["name"]].items() if k not in d})
+            d["evidence_kind"]="trained_model_when_checkpoint_supplied"
+            d["operational_classifier"]=False
+        out.append(d)
+    return out
+
+def get_model(name):
+    for m in list_models():
+        if m["name"]==name: return m
+    return None
 
 def checkpoint_hash(path):
     h = hashlib.sha256()
@@ -60,25 +73,16 @@ def checkpoint_hash(path):
     return h.hexdigest()
 
 class PretrainedAdapter:
-    """Loads a TorchScript checkpoint if present; otherwise unavailable."""
+    """Back-compat wrapper over adapters.ArchitectureAdapter."""
     def __init__(self, name, checkpoint=None, device="auto"):
-        self.name, self.checkpoint = name, checkpoint
-        self.device = device
-        self._model = None
-        self.status = "weights_not_bundled"
-        if checkpoint and Path(checkpoint).is_file():
-            try:
-                import torch
-                dev = "cuda" if (device in ("auto", "cuda") and torch.cuda.is_available()) else "cpu"
-                self._model = torch.jit.load(str(checkpoint), map_location=dev)
-                self._model.eval()
-                self.device, self.status = dev, "operational"
-            except Exception as e:
-                self.status = f"load_failed: {e}"
+        from .adapters import ArchitectureAdapter, SPECS
+        self.name=name
+        self._adapter=ArchitectureAdapter(name,checkpoint,device) if name in SPECS else None
+        self.status=self._adapter.status if self._adapter else "unknown_architecture"
+        self.device=device; self.checkpoint=checkpoint
     def predict_tensor(self, tensor):
-        if self._model is None:
+        if self._adapter is None or self._adapter._model is None:
             raise RuntimeError(f"{self.name}: {self.status}; supply a licensed TorchScript checkpoint")
         import torch
         with torch.no_grad():
-            out = self._model(tensor)
-        return out
+            return self._adapter._model(tensor)

@@ -29,8 +29,8 @@ def analyze(path, fps=1.0, heatmap_dir=None) -> Report:
     limitations = []
     for m in modules.values():
         limitations += m.get("limitations", [])
-    limitations.append("No pretrained deepfake network weights are bundled; "
-                       "see model registry for adapter status.")
+    limitations.append("DSP module scores are diagnostic signals, not trained deepfake "
+                       "classifiers. No pretrained weights are bundled; see model registry.")
     return Report(
         analysis_id=new_id(), file_name=info["name"], file_hash=file_hash(path),
         file_size=info["size"], media_type=media, timestamp=time.time(),

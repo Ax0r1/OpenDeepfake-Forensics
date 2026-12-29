@@ -4,8 +4,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
 WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
-RUN pip install --no-cache-dir .[api]
+COPY app ./app
+COPY checkpoints ./checkpoints
+RUN pip install --no-cache-dir .[api,dashboard]
 USER odf
-EXPOSE 8000
+EXPOSE 8000 8501
 HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"
 CMD ["opendeepfake", "serve", "--host", "0.0.0.0", "--port", "8000"]

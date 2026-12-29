@@ -2,8 +2,7 @@
 visual motion energy across lags. Mismatch is an anomaly indicator only --
 dubbing, editing and recording delay cause it legitimately."""
 from __future__ import annotations
-import subprocess, tempfile
-from pathlib import Path
+import tempfile
 from ..common import ModuleResult, clamp, sigmoid
 from .audio import features as audio_features
 from .video import extract_frames

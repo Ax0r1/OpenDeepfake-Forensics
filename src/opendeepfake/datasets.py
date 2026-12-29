@@ -14,6 +14,10 @@ DATASETS = {
  "deeperforensics-1.0": {"modality":"video","access":"request from authors","url":"https://github.com/EndlessSora/DeeperForensics-1.0"},
  "asvspoof2019": {"modality":"audio","access":"ASVspoof challenge terms","url":"https://www.asvspoof.org/"},
  "asvspoof2021": {"modality":"audio","access":"ASVspoof challenge terms","url":"https://www.asvspoof.org/"},
+ "wilddeepfake": {"modality":"video","access":"request from authors","url":"https://github.com/OpenTAI/wilddeepfake"},
+ "wavefake": {"modality":"audio","access":"dataset terms","url":"https://zenodo.org/records/5642694"},
+ "mlaad": {"modality":"audio","access":"dataset terms","url":"https://github.com/ressl/mlaad"},
+ "av-deepfake1m": {"modality":"audio_visual","access":"request from authors","url":"https://github.com/ControlNet/AV-Deepfake1M"},
  "fakeavceleb": {"modality":"audio_visual","access":"request from authors","url":"https://github.com/DASH-Lab/FakeAVCeleb"},
 }
 

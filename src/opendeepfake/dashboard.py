@@ -1,27 +1,73 @@
-"""Streamlit dashboard (pip install .[dashboard]); uses the same service."""
+"""Streamlit dashboard with competition pages. No mock results: every
+page shows real registry/service state or an honest empty state."""
 def main():
-    import streamlit as st, tempfile, json
+    import streamlit as st, tempfile, json, platform, sys
     from pathlib import Path
     from .service import analyze
     from .reporting import write_pdf
-    st.set_page_config(page_title="OpenDeepfake Forensics", layout="wide")
+    from .registry import list_models
+    from .common import VERSION
+    st.set_page_config(page_title="OpenDeepfake Forensics",layout="wide")
     st.title("OpenDeepfake Forensics")
-    st.caption("Probabilistic evidence only - not definitive proof. Local processing by default.")
-    up = st.file_uploader("Image, video or audio", type=["jpg","jpeg","png","webp","mp4","mov","mkv","webm","wav","mp3","flac","m4a","ogg"])
-    if up and st.button("Analyze"):
-        with tempfile.TemporaryDirectory() as td:
-            p = Path(td) / up.name; p.write_bytes(up.getvalue())
-            with st.spinner("Analyzing locally..."):
-                report = analyze(p, heatmap_dir=td)
-            d = report.to_dict()
-            st.subheader(d["overall_assessment"])
-            st.json(d["fusion"])
-            for name, m in d["modules"].items():
-                st.write(f"**{name}** score={m['score']} confidence={m['confidence']}")
-                st.json(m["evidence"])
-            st.write("**Provenance**"); st.json(d["provenance"])
-            st.download_button("Download JSON report", report.to_json(), "report.json")
-            pdf = Path(td) / "report.pdf"; write_pdf(d, pdf)
-            st.download_button("Download PDF report", pdf.read_bytes(), "report.pdf")
-if __name__ == "__main__":
+    st.caption("Probabilistic diagnostic evidence only - not definitive proof. "
+               "DSP signals are diagnostic, not trained classifiers.")
+    page=st.sidebar.selectbox("Page",["Overview","Media Analysis","Video Analysis",
+        "Audio Analysis","Audio-Visual Analysis","Model Center","Training Center",
+        "Benchmark Center","Reports"])
+    if page=="Overview":
+        st.metric("Version",VERSION); st.write(f"Python {sys.version.split()[0]} / {platform.system()}")
+        st.write("Available models (honest status):")
+        st.dataframe([{k:m.get(k) for k in ("name","modality","status","evidence_kind")}
+                      for m in list_models()])
+        st.info("No licensed-dataset benchmark has been run; no accuracy is claimed.")
+    elif page=="Model Center":
+        for m in list_models():
+            with st.expander(f"{m['name']} - {m['status']}"): st.json(m)
+    elif page=="Training Center":
+        st.write("Learned fusion is trained on in-repo synthetic fixtures only "
+                 "(scripts/train_synthetic_fusion.py). Fine-tuning pretrained "
+                 "architectures requires licensed datasets/checkpoints and a GPU; "
+                 "see docs/models/training.md. No training is faked here.")
+        ckpt=Path(__file__).resolve().parents[2]/"checkpoints"/"fusion_synthetic.json"
+        if ckpt.is_file(): st.json(json.loads(ckpt.read_text()))
+    elif page=="Benchmark Center":
+        st.write("Upload a JSON file {scores:[...], labels:[...]} to compute metrics. "
+                 "Results describe your supplied scores only.")
+        up=st.file_uploader("Scores JSON",type=["json"])
+        if up:
+            data=json.loads(up.getvalue())
+            from .evaluation import metrics, bootstrap_ci
+            result=metrics(data["scores"],data["labels"])
+            result["roc_auc_ci"]=bootstrap_ci(data["scores"],data["labels"])
+            st.json(result)
+    elif page=="Reports":
+        st.write("Reports persist in the API job store (SQLite). Use the REST API "
+                 "or `opendeepfake report export ANALYSIS_ID`.")
+        try:
+            from .jobs import JobStore
+            st.dataframe(JobStore().list(limit=50))
+        except Exception as e:
+            st.warning(f"Job store unavailable: {type(e).__name__}")
+    else:
+        kinds={"Media Analysis":["jpg","jpeg","png","webp","mp4","mov","mkv","webm","wav","mp3","flac","m4a","ogg"],
+               "Video Analysis":["mp4","mov","mkv","webm"],
+               "Audio Analysis":["wav","mp3","flac","m4a","ogg"],
+               "Audio-Visual Analysis":["mp4","mov","mkv","webm"]}
+        up=st.file_uploader("Media file",type=kinds[page])
+        if up and st.button("Analyze"):
+            with tempfile.TemporaryDirectory() as td:
+                p=Path(td)/up.name; p.write_bytes(up.getvalue())
+                with st.spinner("Analyzing locally..."):
+                    report=analyze(p,heatmap_dir=td)
+                d=report.to_dict()
+                st.subheader(d["overall_assessment"]); st.json(d["fusion"])
+                for name,m in d["modules"].items():
+                    st.write(f"**{name}** score={m['score']} confidence={m['confidence']} "
+                             f"evidence={m.get('evidence_kind')}")
+                    st.json(m["evidence"])
+                st.write("**Provenance**"); st.json(d["provenance"])
+                st.download_button("Download JSON report",report.to_json(),"report.json")
+                pdf=Path(td)/"report.pdf"; write_pdf(d,pdf)
+                st.download_button("Download PDF report",pdf.read_bytes(),"report.pdf")
+if __name__=="__main__":
     main()

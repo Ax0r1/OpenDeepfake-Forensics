@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+title: OpenDeepfake Forensics
+message: If you use this software, please cite it as below.
+type: software
+authors:
+  - name: Mhd.A.Blooshi
+license: Apache-2.0
+version: 1.1.0
+repository-code: https://github.com/Ax0r1/OpenDeepfake-Forensics

@@ -1,66 +1,128 @@
-"""Multimodal fusion: (A) reliability-weighted, (B) learned logistic
-classifier (numpy, trainable via training.py). Missing modalities are
-never treated as negative evidence."""
+"""Multimodal fusion with trained + calibrated learned model.
+
+The shipped learned-fusion checkpoint (checkpoints/fusion_synthetic.json)
+is trained by scripts/train_synthetic_fusion.py on legally generated
+synthetic module-score fixtures with modality dropout, then Platt /
+temperature / isotonic calibration is fitted on a held-out calibration
+split. It is NOT trained on FaceForensics++/DFDC/ASVspoof or any real
+benchmark, and its synthetic metrics must never be quoted as deepfake
+detection accuracy. Retrain on licensed data before competition use.
+Missing modalities are never treated as negative evidence.
+"""
 from __future__ import annotations
-import math
+import json, math
+from pathlib import Path
 from .common import clamp, sigmoid
 
-DEFAULT_WEIGHTS = {"image": 1.0, "video": 1.0, "audio": 0.9, "audio_visual": 0.6}
-# Learned-fusion default parameters (logistic over module scores+confidences).
-# These are initialisation values, NOT benchmark-trained weights; retrain on
-# licensed data with training.train_fusion and record results in the model card.
-LEARNED = {"bias": -0.4, "coef": {"image": 1.6, "video": 1.6, "audio": 1.4, "audio_visual": 0.9},
-           "trained_on": "initialisation only - no dataset training performed"}
+MODULES=["image","video","audio","audio_visual"]
+DEFAULT_WEIGHTS={"image":1.0,"video":1.0,"audio":0.9,"audio_visual":0.6}
+_CKPT=Path(__file__).resolve().parents[2]/"checkpoints"/"fusion_synthetic.json"
+_LEARNED=None
+def learned_model():
+    global _LEARNED
+    if _LEARNED is None:
+        try: _LEARNED=json.loads(_CKPT.read_text())
+        except Exception:
+            _LEARNED={"trained_on":"unavailable - weighted fusion only","weights":None}
+    return _LEARNED
 
-def _available(modules):
-    return {k: v for k, v in modules.items()
-            if v.get("available") and v.get("score") is not None}
+def _features(modules):
+    feats=[]
+    for m in MODULES:
+        v=modules.get(m) or {}
+        avail=bool(v.get("available") and v.get("score") is not None)
+        feats += [float(v["score"]) if avail else 0.5, 1.0 if avail else 0.0,
+                  float(v.get("confidence",0.0)) if avail else 0.0]
+    return feats
+
+def _apply_calibration(p,cal):
+    if not cal: return p
+    method=cal.get("method")
+    if method=="platt":
+        return sigmoid(cal["a"]*p+cal["b"])
+    if method=="temperature":
+        z=math.log(max(min(p,1-1e-9),1e-9)/(1-max(min(p,1-1e-9),1e-9)))
+        return sigmoid(z/max(cal["temperature"],1e-6))
+    if method=="isotonic" and cal.get("points"):
+        pts=cal["points"]
+        if p<=pts[0][0]: return pts[0][1]
+        for (x0,y0),(x1,y1) in zip(pts,pts[1:]):
+            if p<=x1: return y0+(y1-y0)*(p-x0)/max(x1-x0,1e-12)
+        return pts[-1][1]
+    return p
 
 def fuse(modules: dict) -> dict:
-    avail = _available(modules)
-    unavailable = [k for k in modules if k not in avail]
+    avail={k:v for k,v in modules.items() if v.get("available") and v.get("score") is not None}
+    unavailable=[k for k in modules if k not in avail]
     if not avail:
-        return {"assessment": "INSUFFICIENT_EVIDENCE", "score": None, "confidence": 0.0,
-                "weighted_score": None, "learned_score": None,
-                "unavailable_modules": unavailable, "contradiction": False,
-                "uncertainty": 1.0, "note": "No module produced evidence."}
-    # A: weighted by module weight x confidence.
-    num = den = 0.0
-    for k, v in avail.items():
-        w = DEFAULT_WEIGHTS.get(k, 0.8) * max(v.get("confidence", 0.3), 0.05)
-        num += w * v["score"]; den += w
-    weighted = num / den
-    # B: learned logistic.
-    z = LEARNED["bias"] + sum(LEARNED["coef"].get(k, 1.0) * (v["score"] - 0.5)
-                              for k, v in avail.items())
-    learned = sigmoid(z)
-    score = clamp(0.6 * weighted + 0.4 * learned)
-    scores = [v["score"] for v in avail.values()]
-    spread = max(scores) - min(scores) if len(scores) > 1 else 0.0
-    contradiction = spread >= 0.45
-    mean_conf = sum(v.get("confidence", 0) for v in avail.values()) / len(avail)
-    uncertainty = clamp(0.55 * spread + 0.45 * (1 - mean_conf))
-    if contradiction or (0.40 <= score <= 0.60):
-        assessment = "INCONCLUSIVE"
-    elif score > 0.60:
-        assessment = "POTENTIALLY_MANIPULATED"
+        return {"assessment":"INSUFFICIENT_EVIDENCE","score":None,"confidence":0.0,
+                "weighted_score":None,"learned_score":None,"calibrated_score":None,
+                "unavailable_modules":unavailable,"contradiction":False,"uncertainty":1.0,
+                "note":"No module produced evidence."}
+    num=den=0.0
+    for k,v in avail.items():
+        wgt=DEFAULT_WEIGHTS.get(k,0.8)*max(v.get("confidence",0.3),0.05)
+        num+=wgt*v["score"]; den+=wgt
+    weighted=num/den
+    model=learned_model(); learned=None; calibrated=None
+    if model.get("weights"):
+        feats=_features(modules)
+        z=model["bias"]+sum(wi*fi for wi,fi in zip(model["weights"],feats))
+        learned=sigmoid(z)
+        calibrated=_apply_calibration(learned,model.get("calibration"))
+        score=clamp(0.5*weighted+0.5*calibrated)
     else:
-        assessment = "LIKELY_AUTHENTIC"
-    return {"assessment": assessment, "score": round(score, 4),
-            "weighted_score": round(weighted, 4), "learned_score": round(learned, 4),
-            "confidence": round(clamp(mean_conf * (1 - uncertainty * 0.5)), 4),
-            "uncertainty": round(uncertainty, 4), "contradiction": contradiction,
-            "score_spread": round(spread, 4), "unavailable_modules": unavailable,
-            "modules_used": sorted(avail.keys()),
-            "note": "Calibrated evidence score, not a real-world probability."}
+        score=clamp(weighted)
+    scores=[v["score"] for v in avail.values()]
+    # Reliability-aware disagreement: weight spread by confidence, and
+    # require at least two reasonably confident modules to contradict.
+    conf=[max(v.get("confidence",0.0),0.0) for v in avail.values()]
+    spread=(max(scores)-min(scores)) if len(scores)>1 else 0.0
+    strong=[s for s,c in zip(scores,conf) if c>=0.4]
+    contradiction=len(strong)>1 and (max(strong)-min(strong))>=0.45
+    mean_conf=sum(conf)/len(conf)
+    uncertainty=clamp(0.55*spread+0.45*(1-mean_conf))
+    if contradiction or (0.40<=score<=0.60): assessment="INCONCLUSIVE"
+    elif score>0.60: assessment="POTENTIALLY_MANIPULATED"
+    else: assessment="LIKELY_AUTHENTIC"
+    return {"assessment":assessment,"score":round(score,4),
+            "weighted_score":round(weighted,4),
+            "learned_score":round(learned,4) if learned is not None else None,
+            "calibrated_score":round(calibrated,4) if calibrated is not None else None,
+            "confidence":round(clamp(mean_conf*(1-uncertainty*0.5)),4),
+            "uncertainty":round(uncertainty,4),"contradiction":contradiction,
+            "score_spread":round(spread,4),"unavailable_modules":unavailable,
+            "modules_used":sorted(avail.keys()),
+            "fusion_model":{"trained_on":model.get("trained_on"),
+                            "calibration":(model.get("calibration") or {}).get("method")},
+            "note":"Diagnostic evidence score, not a real-world probability and not proof."}
 
-def calibrate(scores, labels):
-    """Platt scaling fit (a,b) for sigmoid(a*s+b) via simple gradient descent."""
-    a, b = 1.0, 0.0
+def calibrate(scores,labels):
+    """Platt scaling fit (a,b) for sigmoid(a*s+b)."""
+    a,b=1.0,0.0
     for _ in range(500):
-        ga = gb = 0.0
-        for s, y in zip(scores, labels):
-            p = sigmoid(a * s + b)
-            ga += (p - y) * s; gb += (p - y)
-        a -= 0.1 * ga / max(len(scores), 1); b -= 0.1 * gb / max(len(scores), 1)
-    return {"a": a, "b": b}
+        ga=gb=0.0
+        for s,y in zip(scores,labels):
+            p=sigmoid(a*s+b); ga+=(p-y)*s; gb+=(p-y)
+        a-=0.1*ga/max(len(scores),1); b-=0.1*gb/max(len(scores),1)
+    return {"method":"platt","a":a,"b":b}
+
+def temperature_scale(scores,labels):
+    best=(float("inf"),1.0)
+    for t in [0.25,0.5,0.75,1.0,1.25,1.5,2.0,3.0,5.0]:
+        loss=0.0
+        for s,y in zip(scores,labels):
+            p=_apply_calibration(s,{"method":"temperature","temperature":t})
+            p=max(min(p,1-1e-12),1e-12); loss+=-(y*math.log(p)+(1-y)*math.log(1-p))
+        if loss<best[0]: best=(loss,t)
+    return {"method":"temperature","temperature":best[1]}
+
+def isotonic_fit(scores,labels):
+    pairs=sorted(zip(scores,labels)); blocks=[]
+    for x,y in pairs:
+        blocks.append([x,x,float(y),1])
+        while len(blocks)>1 and blocks[-2][2]/blocks[-2][3]>blocks[-1][2]/blocks[-1][3]:
+            b=blocks.pop(); a=blocks.pop()
+            blocks.append([a[0],b[1],a[2]+b[2],a[3]+b[3]])
+    return {"method":"isotonic",
+            "points":[[round((b[0]+b[1])/2,6),round(b[2]/b[3],6)] for b in blocks]}
