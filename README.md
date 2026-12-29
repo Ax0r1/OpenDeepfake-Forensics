@@ -13,7 +13,7 @@
   <a href="https://github.com/Ax0r1/OpenDeepfake-Forensics/actions"><img alt="CI" src="https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white"></a>
   <img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-blue">
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white">
-  <img alt="Tests 83" src="https://img.shields.io/badge/tests-83%20passing-brightgreen">
+  <img alt="Tests 88" src="https://img.shields.io/badge/tests-88%20passing-brightgreen">
   <img alt="Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-green">
   <img alt="Local first" src="https://img.shields.io/badge/processing-local--first-purple">
 </p>

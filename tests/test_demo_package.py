@@ -43,10 +43,11 @@ class TestDemoScript(unittest.TestCase):
         if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
             self.skipTest("ffmpeg/ffprobe not installed")
         script = ROOT / "scripts" / "demo.sh"
-        self.assertTrue(os.access(script, os.X_OK), "demo.sh must be executable")
+        self.assertTrue(script.is_file())
         with tempfile.TemporaryDirectory() as td:
             env = {**os.environ, "PYTHON": sys.executable}
-            r = subprocess.run([str(script), td], capture_output=True, text=True,
+            # Invoke via sh: snapshot uploads do not preserve file modes.
+            r = subprocess.run(["sh", str(script), td], capture_output=True, text=True,
                                env=env, timeout=300)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("demo-ok", r.stdout)
