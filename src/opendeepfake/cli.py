@@ -37,6 +37,9 @@ def main(argv=None):
     c.add_argument("--manifest",required=True); c.add_argument("--out",required=True)
     c.add_argument("--format",choices=["csv","json"],default=None)
     c.add_argument("--columns",default="id,score,assessment")
+    cp=sub.add_parser("compare"); cp.add_argument("--labels",required=True)
+    cp.add_argument("--system",action="append",required=True,help="name=scores.csv|json")
+    cp.add_argument("--out",default=None)
     s=sub.add_parser("serve"); s.add_argument("--host",default="127.0.0.1")
     s.add_argument("--port",type=int,default=8000)
     args=ap.parse_args(argv)
@@ -124,6 +127,17 @@ def main(argv=None):
             Path(str(args.out)+".reproducibility.json").write_text(json.dumps(repro,indent=2))
             _print({"predictions":len(preds),"out":args.out,"errors":repro["errors"]})
             return 0
+        if args.cmd=="compare":
+            from .compare import compare_systems, load_score_file
+            labels={str(k):int(v) for k,v in json.loads(Path(args.labels).read_text()).items()}
+            systems={}
+            for spec in args.system:
+                name,_,path=spec.partition("=")
+                if not path: print(json.dumps({"error":"--system name=path"}),file=sys.stderr); return 2
+                systems[name]=load_score_file(path)
+            result=compare_systems(systems,labels)
+            if args.out: Path(args.out).write_text(json.dumps(result,indent=2,default=str))
+            _print(result); return 0
         if args.cmd=="serve":
             from .api import serve; serve(args.host,args.port); return 0
     except (ValidationError,FileNotFoundError,ValueError) as e:

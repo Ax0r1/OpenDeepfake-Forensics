@@ -1,0 +1,71 @@
+{
+  "version": "1.1.0",
+  "seed": 42,
+  "protocol": {
+    "sealed_sets_never_trained": [
+      "celebdf",
+      "dfdc_sample",
+      "asvspoof2019_la_eval",
+      "wavefake"
+    ],
+    "threshold_selection": "validation_split_only",
+    "calibration": "independent_calibration_split_only",
+    "cross_dataset": "train FF++ -> test Celeb-DF + DFDC; train ASVspoof LA train -> test LA eval (unseen attacks) + WaveFake",
+    "leave_one_generator_out": "FF++ manipulation families; ASVspoof attack families",
+    "robustness_conditions": [
+      "clean",
+      "jpeg_q50",
+      "jpeg_q70",
+      "resize_0.5",
+      "noise_sigma8",
+      "blur_1.2",
+      "crop_0.85",
+      "audio_snr20",
+      "audio_snr10",
+      "audio_8k_roundtrip"
+    ],
+    "ensemble": {
+      "members": [
+        "efficientnet_b4",
+        "xception",
+        "vit_b16"
+      ],
+      "method": "logit_average",
+      "weights_from": "validation_auc"
+    },
+    "tta": {
+      "views": [
+        "identity",
+        "flip",
+        "jpeg70",
+        "resize05",
+        "crop85"
+      ],
+      "method": "trimmed_mean"
+    },
+    "metrics": [
+      "roc_auc",
+      "pr_auc",
+      "eer",
+      "balanced_accuracy",
+      "mcc",
+      "tpr_at_fpr_1pct",
+      "brier",
+      "ece"
+    ],
+    "confidence_intervals": "paired cluster bootstrap by source video / speaker, 1000 rounds",
+    "competitor_comparison": "identical manifest ids for every system via compare.py; report coverage + paired AUC-diff CI",
+    "runtime_report": [
+      "latency_per_sample",
+      "throughput",
+      "peak_vram",
+      "device",
+      "precision"
+    ]
+  },
+  "honesty": {
+    "no_test_set_tuning": true,
+    "no_fabricated_results": true,
+    "not_run_marked_explicitly": true
+  }
+}

@@ -13,7 +13,7 @@
   <a href="https://github.com/Ax0r1/OpenDeepfake-Forensics/actions"><img alt="CI" src="https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white"></a>
   <img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-blue">
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white">
-  <img alt="Tests 20" src="https://img.shields.io/badge/tests-31%20passing-brightgreen">
+  <img alt="Tests 20" src="https://img.shields.io/badge/tests-60%20passing-brightgreen">
   <img alt="Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-green">
   <img alt="Local first" src="https://img.shields.io/badge/processing-local--first-purple">
 </p>
@@ -203,6 +203,16 @@ See [docs/datasets](docs/datasets/README.md),
 
 See [SECURITY.md](SECURITY.md) and
 [docs/security](docs/security/README.md).
+
+## Competition preparation
+
+Ensemble/TTA combination, robustness augmentation, a fair competitor
+comparison harness (`opendeepfake compare`), legal dataset/checkpoint
+acquisition helper (`scripts/download_data.py`), GPU training configs
+and a sealed-set benchmark protocol are in
+[docs/competition/PREP.md](docs/competition/PREP.md). Real training and
+sealed benchmarks require legally obtained datasets and a GPU; they
+are NOT RUN in the build environment and no result is claimed.
 
 ## Honest limits
 

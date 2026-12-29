@@ -62,3 +62,7 @@ No checkpoints or benchmark metrics fabricated.
   (no GPU/torch here), trained SyncNet, full C2PA crypto validation.
 - Readiness: ready for independent external experimentation only if all
   locally executable tests pass; no superiority claim.
+
+## Competition prep (2026-12-29)
+- PASS: ensemble/TTA, robustness augmentation, competitor comparison harness (identical ids, coverage flag, paired AUC-diff CI), legal download helper (gates never bypassed), GPU training configs, sealed-set protocol. 60 tests passed.
+- NOT RUN: real training / sealed benchmarks - no GPU or licensed datasets in build environment. No superiority claimed.

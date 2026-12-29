@@ -1,0 +1,62 @@
+{
+  "task": "audio_spoof",
+  "version": "1.1.0",
+  "seed": 42,
+  "model": {
+    "architecture": "aasist",
+    "alternatives": [
+      "rawnet2",
+      "wav2vec2_head"
+    ],
+    "sample_rate": 16000,
+    "segment_samples": 64600
+  },
+  "data": {
+    "train_manifest": "data/manifests/asvspoof2019_la_train.csv",
+    "val_manifest": "data/manifests/asvspoof2019_la_dev.csv",
+    "sealed_test_manifests": [
+      "data/manifests/asvspoof2019_la_eval.csv",
+      "data/manifests/wavefake_test.csv"
+    ],
+    "group_key": "speaker_id",
+    "attack_key": "attack_id",
+    "logo_protocol": "leave_one_attack_family_out"
+  },
+  "training": {
+    "epochs": 50,
+    "batch_size": 64,
+    "grad_accum": 1,
+    "lr": 0.001,
+    "scheduler": "cosine",
+    "mixed_precision": "bf16_if_supported_else_fp16",
+    "early_stopping_patience": 8,
+    "checkpoint_metric": "val_eer",
+    "augmentation": {
+      "snr_db": [
+        10,
+        30
+      ],
+      "gain_db": [
+        -6,
+        6
+      ],
+      "resample_roundtrip_p": 0.3,
+      "codec_p": 0.3
+    }
+  },
+  "hardware": {
+    "device": "auto",
+    "num_workers": 8,
+    "note": "AASIST is small; 16GB VRAM is ample. wav2vec2-large needs batch<=16 bf16."
+  },
+  "evaluation": {
+    "report": [
+      "eer",
+      "min_dcf",
+      "roc_auc",
+      "tpr_at_fpr_1pct",
+      "brier",
+      "ece"
+    ]
+  }
+}
