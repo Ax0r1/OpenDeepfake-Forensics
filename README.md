@@ -230,6 +230,28 @@ acquisition helper (`scripts/download_data.py`), GPU training configs
 and a sealed-set benchmark protocol are in
 [docs/competition/PREP.md](docs/competition/PREP.md). Real training and
 sealed benchmarks require legally obtained datasets and a GPU.
+
+### Train the audio model on a Windows GPU laptop (one command)
+
+With the CUDA build of PyTorch installed, the virtual environment
+active, and ASVspoof 2019 `LA.zip` extracted so that
+`data\asvspoof2019\LA` exists, run from the repository root in
+PowerShell:
+
+```powershell
+python scripts/train_audio_gpu.py --data data\asvspoof2019\LA
+```
+
+This builds the train/dev/eval manifests from the official protocols
+(`data\manifests\asvspoof2019_la_*.csv`), trains a RawNet2-style
+sinc-front-end network on the train partition only (batch 16, fp16,
+64,600-sample 16 kHz segments; sized for a 6 GB RTX 3060 Laptop),
+selects the checkpoint and threshold on dev EER, then scores eval
+once (unseen attacks A07-A19). Outputs:
+`checkpoints\audio_gpu.pt` and `benchmarks\audio_gpu_results.json`.
+Interrupted runs resume with `--resume`. Without PyTorch/CUDA the
+script stops with a clear error and writes no results. No GPU result
+is claimed until that file exists from a real run.
 Real-data benchmarks have been run: ASVspoof 2019 LA subsample
 (official partitions, unseen eval attacks, identical seed-42 eval
 set) - integrated LFCC + CQCC-like extra-front-end MLP ensembles with

@@ -21,28 +21,55 @@ Form-gated sets must come from the authors, never third-party mirrors.
 `python scripts/download_data.py list|info <name>` prints routes and
 licences; it refuses to bypass any gate.
 
-## Exact steps on Muhammed's GPU laptop (16GB VRAM / 32GB RAM)
+## Exact steps on the Windows GPU laptop (RTX 3060 Laptop, 6GB VRAM)
+
+Audio training is one command. Prerequisites: CUDA build of PyTorch
+installed in the virtual environment, and ASVspoof 2019 `LA.zip`
+downloaded from Edinburgh DataShare and extracted so that
+`data\asvspoof2019\LA` contains `ASVspoof2019_LA_cm_protocols\` plus
+the `ASVspoof2019_LA_train\flac`, `ASVspoof2019_LA_dev\flac` and
+`ASVspoof2019_LA_eval\flac` folders. In PowerShell, from the
+repository root:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+python scripts/train_audio_gpu.py --data data\asvspoof2019\LA
+```
+
+That single command: reads the official protocols
+(`ASVspoof2019.LA.cm.train.trn.txt`, `.dev.trl.txt`, `.eval.trl.txt`),
+builds `data\manifests\asvspoof2019_la_{train,dev,eval}.csv`, trains
+a RawNet2-style sinc-front-end network on the train partition only
+(64,600-sample 16 kHz raw segments, batch 16, fp16 autocast, light
+gain/noise/time-mask augmentation, class-balanced sampling, up to 50
+epochs with early stopping), selects the checkpoint and operating
+threshold on dev EER, and scores eval once (unseen attacks A07-A19).
+Outputs: `checkpoints\audio_gpu.pt` (best dev EER; a resumable
+`audio_gpu_last.pt` is also kept) and
+`benchmarks\audio_gpu_results.json` (dev/eval AUC and EER, per-attack
+eval AUC/EER, counts, config, hardware). If interrupted, resume with
+`python scripts/train_audio_gpu.py --resume`. A short smoke run is
+`--max-per-class 200 --epochs 1` (flagged as limited in the results
+file; not a benchmark). Without PyTorch or a visible CUDA GPU the
+script stops with a clear error and writes no checkpoint or results.
+Expect the full run to take on the order of hours on this laptop;
+per-epoch dev AUC/EER is printed as it goes.
+
+Remaining preparation steps:
 
 ```bash
-git clone https://github.com/Ax0r1/OpenDeepfake-Forensics.git
-cd OpenDeepfake-Forensics
-python -m venv .venv && . .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -e .[api,ml]                        # torch CUDA build from pytorch.org first if needed
-python -m opendeepfake hardware                 # must show your NVIDIA GPU + CUDA
-python scripts/download_data.py list
-# 1) Audio first (fully open): download ASVspoof 2019 LA from DataShare,
-#    WaveFake from Zenodo. Verify: python scripts/download_data.py verify --file <zip>
+# 1) WaveFake from Zenodo for cross-generator audio testing.
+#    Verify downloads: python scripts/download_data.py verify --file <zip>
 # 2) Request FaceForensics++ + Celeb-DF + FakeAVCeleb via official forms today;
 #    approval takes time. DFDC via Kaggle licence acceptance.
-# 3) Build manifests (id,path,label,source_video_id/speaker_id,identity_id,generator)
-#    then: opendeepfake datasets validate --name <set> --manifest <csv>
-# 4) Train with configs/train_image_gpu.json and configs/train_audio_gpu.json
-#    (batch sizes sized for 16GB; on OOM halve batch, double grad_accum).
-# 5) Calibrate on the calibration split only; pick threshold on validation only.
-# 6) Sealed evaluation ONCE: Celeb-DF, DFDC sample, ASVspoof LA eval, WaveFake.
-# 7) Ensemble (EfficientNet-B4 + Xception + ViT, logit average) + TTA views;
+# 3) Image/video training with configs/train_image_gpu.json once licensed
+#    face data arrives (batch sizes must fit 6GB; halve batch on OOM).
+# 4) Calibrate on the calibration split only; pick threshold on validation only.
+# 5) Sealed evaluation ONCE: Celeb-DF, DFDC sample, WaveFake.
+#    (ASVspoof LA eval is scored by train_audio_gpu.py as above.)
+# 6) Ensemble (EfficientNet-B4 + Xception + ViT, logit average) + TTA views;
 #    robustness conditions from configs/competition_benchmark.json.
-# 8) Competitor comparison on identical ids:
+# 7) Competitor comparison on identical ids:
 #    opendeepfake compare --labels labels.json --system ours=ours.csv --system rival=rival.csv
 ```
 
@@ -68,7 +95,11 @@ python scripts/download_data.py list
 
 Implemented and tested here: ensemble/TTA combination, robustness
 augmentation, competitor comparison harness, download/licence helper,
-GPU training configs, benchmark protocol. NOT RUN: real training and
-sealed benchmarks (no GPU and no licensed datasets in the build
-environment). Championship cannot be promised; this protocol is how
-superiority would be proven.
+GPU training configs, benchmark protocol, and the one-command audio
+GPU trainer (`scripts/train_audio_gpu.py`; protocol parsing, manifest
+building and metrics unit-tested on synthetic fixtures). NOT RUN:
+the GPU audio training itself and sealed benchmarks (no GPU and no
+licensed datasets in the build environment), so
+`benchmarks/audio_gpu_results.json` does not exist yet and no GPU
+audio number is claimed. Championship cannot be promised; this
+protocol is how superiority would be proven.

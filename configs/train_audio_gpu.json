@@ -3,9 +3,9 @@
   "version": "1.1.0",
   "seed": 42,
   "model": {
-    "architecture": "aasist",
+    "architecture": "rawnet2_lite_sinc",
     "alternatives": [
-      "rawnet2",
+      "aasist",
       "wav2vec2_head"
     ],
     "sample_rate": 16000,
@@ -20,34 +20,42 @@
     ],
     "group_key": "speaker_id",
     "attack_key": "attack_id",
-    "logo_protocol": "leave_one_attack_family_out"
+    "logo_protocol": "leave_one_attack_family_out",
+    "root": "data/asvspoof2019/LA"
   },
   "training": {
     "epochs": 50,
-    "batch_size": 64,
+    "batch_size": 16,
     "grad_accum": 1,
-    "lr": 0.001,
+    "lr": 0.0003,
     "scheduler": "cosine",
-    "mixed_precision": "bf16_if_supported_else_fp16",
+    "mixed_precision": "fp16",
     "early_stopping_patience": 8,
-    "checkpoint_metric": "val_eer",
+    "checkpoint_metric": "dev_eer",
     "augmentation": {
-      "snr_db": [
-        10,
-        30
-      ],
       "gain_db": [
         -6,
         6
       ],
-      "resample_roundtrip_p": 0.3,
-      "codec_p": 0.3
-    }
+      "gain_p": 0.5,
+      "noise_snr_db": [
+        10,
+        30
+      ],
+      "noise_p": 0.3,
+      "time_mask_max_samples": 1600,
+      "time_mask_p": 0.2,
+      "random_crop": true
+    },
+    "eval_batch_size": 32,
+    "weight_decay": 0.0001,
+    "optimizer": "adamw",
+    "class_balancing": "weighted_random_sampler"
   },
   "hardware": {
-    "device": "auto",
-    "num_workers": 8,
-    "note": "AASIST is small; 16GB VRAM is ample. wav2vec2-large needs batch<=16 bf16."
+    "device": "cuda",
+    "num_workers": 4,
+    "note": "Defaults sized for a 6GB laptop GPU (RTX 3060 Laptop): batch 16, fp16 autocast, 64600-sample segments. Script: scripts/train_audio_gpu.py"
   },
   "evaluation": {
     "report": [
@@ -58,5 +66,11 @@
       "brier",
       "ece"
     ]
+  },
+  "outputs": {
+    "checkpoint": "checkpoints/audio_gpu.pt",
+    "last_checkpoint": "checkpoints/audio_gpu_last.pt",
+    "results": "benchmarks/audio_gpu_results.json",
+    "manifest_dir": "data/manifests"
   }
 }
