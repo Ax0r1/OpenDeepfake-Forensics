@@ -17,6 +17,7 @@ def main(argv=None):
     a.add_argument("file"); a.add_argument("--fps",type=float,default=1.0)
     a.add_argument("--out",default=None); a.add_argument("--pdf",default=None)
     a.add_argument("--heatmap-dir",default=None); a.add_argument("--device",default="auto")
+    a.add_argument("--advisory",action="store_true",help="optional endpoint-model explanation; never alters score")
     m=sub.add_parser("models"); m.add_argument("action",choices=["list","inspect"])
     m.add_argument("name",nargs="?")
     t=sub.add_parser("train"); t.add_argument("what",choices=["fusion-synthetic"])
@@ -31,6 +32,7 @@ def main(argv=None):
     r.add_argument("analysis_id"); r.add_argument("--format",choices=["json","pdf"],default="json")
     r.add_argument("--out",default=None)
     sub.add_parser("system")
+    sub.add_parser("hardware"); sub.add_parser("providers")
     c=sub.add_parser("competition"); c.add_argument("action",choices=["predict"])
     c.add_argument("--manifest",required=True); c.add_argument("--out",required=True)
     c.add_argument("--format",choices=["csv","json"],default=None)
@@ -43,6 +45,9 @@ def main(argv=None):
             report=analyze(args.file,fps=args.fps,heatmap_dir=args.heatmap_dir)
             if args.kind!="media" and report.media_type!=args.kind:
                 print(f"warning: file is {report.media_type}, not {args.kind}",file=sys.stderr)
+            if args.advisory:
+                from .providers import advise
+                print(json.dumps({"advisory":advise(report.to_dict())},indent=2))
             text=report.to_json()
             if args.out: Path(args.out).write_text(text)
             if args.pdf: write_pdf(report.to_dict(),args.pdf)
@@ -96,6 +101,12 @@ def main(argv=None):
                 if args.out: Path(args.out).write_text(text)
                 print(text)
             return 0
+        if args.cmd=="hardware":
+            from .hardware import discover,suggest_batch
+            _print({"hardware":discover(),"suggestion":suggest_batch()}); return 0
+        if args.cmd=="providers":
+            from .providers import provider_status
+            _print(provider_status()); return 0
         if args.cmd=="system":
             import platform
             from .common import VERSION

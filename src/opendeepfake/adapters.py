@@ -3,7 +3,7 @@
 Each adapter defines its own preprocessing, input contract, output
 interpretation and metadata. No weights are bundled (licensing/size):
 without an operator-supplied licensed TorchScript checkpoint the adapter
-reports ``weights_not_bundled`` and raises instead of fabricating a score.
+reports ``CHECKPOINT_MISSING`` and raises instead of fabricating a score.
 With a checkpoint + PyTorch it performs real inference.
 """
 from __future__ import annotations
@@ -88,25 +88,28 @@ def preprocess_waveform(samples, spec, sample_rate=16000):
 
 class ArchitectureAdapter:
     def __init__(self,name,checkpoint=None,device="auto",expected_sha256=None):
-        if name not in SPECS: raise ValueError(f"unknown architecture {name}; known {sorted(SPECS)}")
+        import os
+        checkpoint=checkpoint or os.environ.get("ODF_CHECKPOINT_"+name.upper().replace("-","_"))
+        if name not in SPECS: raise ValueError(f"UNSUPPORTED_ARCHITECTURE {name}; known {sorted(SPECS)}")
         self.name=name; self.spec=SPECS[name]; self.checkpoint=checkpoint
         self.device=device; self._model=None; self.checkpoint_hash=None
-        self.status="weights_not_bundled"
+        self.status="CHECKPOINT_MISSING"
         if checkpoint:
             if not Path(checkpoint).is_file():
-                self.status="checkpoint_not_found"; return
+                self.status="CHECKPOINT_MISSING"; return
             self.checkpoint_hash=checkpoint_sha256(checkpoint)
             if expected_sha256 and self.checkpoint_hash!=expected_sha256:
-                self.status="checkpoint_hash_mismatch"; return
+                self.status="CHECKPOINT_INVALID"; return
             try:
                 import torch
-                dev="cuda" if (device in ("auto","cuda") and torch.cuda.is_available()) else "cpu"
+                from .hardware import select_device
+                dev=select_device(device)
                 self._model=torch.jit.load(str(checkpoint),map_location=dev); self._model.eval()
-                self.device=dev; self.status="operational_trained_model"
+                self.device=dev; self.status="READY"
             except ImportError:
-                self.status="pytorch_not_installed"
+                self.status="LOAD_FAILED"
             except Exception as e:
-                self.status=f"load_failed: {type(e).__name__}"
+                self.status="LOAD_FAILED"
     def metadata(self):
         return {"name":self.name,"status":self.status,"device":self.device,
                 "checkpoint_sha256":self.checkpoint_hash,**self.spec}

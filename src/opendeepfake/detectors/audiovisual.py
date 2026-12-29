@@ -17,8 +17,14 @@ def analyze_av(path) -> ModuleResult:
             frames = extract_frames(path, td, fps=10.0, max_frames=600)
             if len(frames) < 10:
                 raise RuntimeError("too few frames for AV analysis")
-            grays = [np.asarray(Image.open(f).convert("L").resize((64, 64))).astype("float64")
-                     for f in frames]
+            # Lip ROI: lower-central face region heuristic (mouth area),
+            # with global motion kept as context. Not a trained SyncNet.
+            grays = []
+            for f in frames:
+                im = Image.open(f).convert("L")
+                w,h = im.size
+                lip = im.crop((int(w*0.3),int(h*0.55),int(w*0.7),int(h*0.9))).resize((64,64))
+                grays.append(np.asarray(lip).astype("float64"))
         motion = np.array([np.abs(grays[i+1] - grays[i]).mean() for i in range(len(grays) - 1)])
         # Audio envelope at 10 Hz to match motion series.
         per = 10
@@ -44,13 +50,14 @@ def analyze_av(path) -> ModuleResult:
         evidence = {"best_correlation": round(best, 4), "best_lag_s": best_lag / 10.0,
                     "lag_correlations": {str(k / 10.0): round(v, 4) for k, v in lags.items()},
                     "samples_10hz": int(n),
+                    "lip_roi":"lower-central face crop x[0.3,0.7] y[0.55,0.9]",
                     "interpretation": "synchronization anomaly indicator only; not proof of manipulation"}
         return ModuleResult("audio_visual", True, score, clamp(0.3 + 0.5 * clamp(n / 300.0)),
             evidence,
             ["Dubbing, editing, off-camera speech and recording delay cause mismatch.",
-             "Motion energy is a proxy for lip movement, not a SyncNet model."],
-            "envelope-motion-correlation-v1")
+             "Lip-ROI motion is a heuristic proxy, not a trained SyncNet; trained sync NOT VERIFIED without checkpoint/dataset."],
+            "lip-roi-envelope-correlation-v2")
     except Exception as e:
         return ModuleResult("audio_visual", False, None, 0.0, {"error": str(e)},
                             ["AV analysis unavailable (needs audio + video streams)"],
-                            "envelope-motion-correlation-v1")
+                            "lip-roi-envelope-correlation-v2")

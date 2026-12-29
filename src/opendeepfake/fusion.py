@@ -15,6 +15,30 @@ from pathlib import Path
 from .common import clamp, sigmoid
 
 MODULES=["image","video","audio","audio_visual"]
+FEATURE_SCHEMA_VERSION="fusion-features-v2"
+FEATURE_SCHEMA=[f"{m}.{f}" for m in MODULES for f in ("score_or_0.5","present","confidence")]
+def validate_checkpoint(model):
+    if not model or not model.get("weights"): return False,"no weights"
+    if len(model["weights"])!=len(FEATURE_SCHEMA):
+        return False,f"dimension mismatch {len(model['weights'])} != {len(FEATURE_SCHEMA)}"
+    if model.get("feature_schema") not in (None,FEATURE_SCHEMA):
+        return False,"feature schema mismatch"
+    return True,"ok"
+def train_fusion(rows,labels,epochs=400,lr=0.3,seed=42):
+    """Authoritative training sharing FEATURE_SCHEMA with inference."""
+    import random
+    rng=random.Random(seed); X=[_features(r) for r in rows]
+    w=[rng.uniform(-0.1,0.1) for _ in FEATURE_SCHEMA]; b=0.0
+    for ep in range(epochs):
+        gw=[0.0]*len(w); gb=0.0
+        for x,y in zip(X,labels):
+            pr=sigmoid(b+sum(wi*xi for wi,xi in zip(w,x)))
+            for i in range(len(w)): gw[i]+=(pr-y)*x[i]
+            gb+=pr-y
+        n=max(len(X),1)
+        w=[wi-lr*g/n for wi,g in zip(w,gw)]; b-=lr*gb/n
+    return {"weights":w,"bias":b,"feature_schema":FEATURE_SCHEMA,
+            "feature_schema_version":FEATURE_SCHEMA_VERSION,"modules":MODULES}
 DEFAULT_WEIGHTS={"image":1.0,"video":1.0,"audio":0.9,"audio_visual":0.6}
 _CKPT=Path(__file__).resolve().parents[2]/"checkpoints"/"fusion_synthetic.json"
 _LEARNED=None
@@ -65,7 +89,8 @@ def fuse(modules: dict) -> dict:
         num+=wgt*v["score"]; den+=wgt
     weighted=num/den
     model=learned_model(); learned=None; calibrated=None
-    if model.get("weights"):
+    _ok,_why=validate_checkpoint(model)
+    if _ok:
         feats=_features(modules)
         z=model["bias"]+sum(wi*fi for wi,fi in zip(model["weights"],feats))
         learned=sigmoid(z)
@@ -93,8 +118,9 @@ def fuse(modules: dict) -> dict:
             "uncertainty":round(uncertainty,4),"contradiction":contradiction,
             "score_spread":round(spread,4),"unavailable_modules":unavailable,
             "modules_used":sorted(avail.keys()),
-            "fusion_model":{"trained_on":model.get("trained_on"),
+            "fusion_model":{"trained_on":model.get("trained_on"),"feature_schema_version":FEATURE_SCHEMA_VERSION,"checkpoint_valid":_ok,
                             "calibration":(model.get("calibration") or {}).get("method")},
+            "calibration_status":"CALIBRATED_ON_SYNTHETIC_ONLY" if calibrated is not None else "UNCALIBRATED",
             "note":"Diagnostic evidence score, not a real-world probability and not proof."}
 
 def calibrate(scores,labels):

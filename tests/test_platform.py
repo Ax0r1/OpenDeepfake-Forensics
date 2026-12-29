@@ -158,7 +158,7 @@ class TestReportsRegistry(Tmp):
         models = list_models()
         self.assertTrue(any(m["status"] == "diagnostic_operational" for m in models))
         self.assertFalse(any(m.get("operational_classifier") for m in models))
-        self.assertTrue(any(m["status"] == "weights_not_bundled" for m in models))
+        self.assertTrue(any(m["status"] == "CHECKPOINT_MISSING" for m in models))
         adapter = PretrainedAdapter("xception")
         with self.assertRaises(RuntimeError):
             adapter.predict_tensor(None)

@@ -11,26 +11,28 @@ def main():
     st.title("OpenDeepfake Forensics")
     st.caption("Probabilistic diagnostic evidence only - not definitive proof. "
                "DSP signals are diagnostic, not trained classifiers.")
-    page=st.sidebar.selectbox("Page",["Overview","Media Analysis","Video Analysis",
-        "Audio Analysis","Audio-Visual Analysis","Model Center","Training Center",
-        "Benchmark Center","Reports"])
+    PAGES=["Overview","Image Analysis","Video Analysis","Audio Analysis",
+        "Audio-Visual Analysis","Multimodal Analysis","Batch Analysis","Job History",
+        "Forensic Reports","Model Registry","Dataset Management","Training and Fine-tuning",
+        "Benchmark Results","Hardware and Resource Monitoring","Configuration","System Health"]
+    page=st.sidebar.selectbox("Page",PAGES)
     if page=="Overview":
         st.metric("Version",VERSION); st.write(f"Python {sys.version.split()[0]} / {platform.system()}")
         st.write("Available models (honest status):")
         st.dataframe([{k:m.get(k) for k in ("name","modality","status","evidence_kind")}
                       for m in list_models()])
         st.info("No licensed-dataset benchmark has been run; no accuracy is claimed.")
-    elif page=="Model Center":
+    elif page=="Model Registry":
         for m in list_models():
             with st.expander(f"{m['name']} - {m['status']}"): st.json(m)
-    elif page=="Training Center":
+    elif page=="Training and Fine-tuning":
         st.write("Learned fusion is trained on in-repo synthetic fixtures only "
                  "(scripts/train_synthetic_fusion.py). Fine-tuning pretrained "
                  "architectures requires licensed datasets/checkpoints and a GPU; "
                  "see docs/models/training.md. No training is faked here.")
         ckpt=Path(__file__).resolve().parents[2]/"checkpoints"/"fusion_synthetic.json"
         if ckpt.is_file(): st.json(json.loads(ckpt.read_text()))
-    elif page=="Benchmark Center":
+    elif page=="Benchmark Results":
         st.write("Upload a JSON file {scores:[...], labels:[...]} to compute metrics. "
                  "Results describe your supplied scores only.")
         up=st.file_uploader("Scores JSON",type=["json"])
@@ -48,8 +50,22 @@ def main():
             st.dataframe(JobStore().list(limit=50))
         except Exception as e:
             st.warning(f"Job store unavailable: {type(e).__name__}")
+    elif page in ("Hardware and Resource Monitoring","System Health","Configuration"):
+        from .hardware import discover
+        from .providers import provider_status
+        st.json({"hardware":discover(),"providers_advisory_only":provider_status()})
+        st.info("Core analysis works with no provider key. Keys are never shown.")
+    elif page=="Dataset Management":
+        from .datasets import DATASETS
+        st.json(DATASETS); st.info("Restricted datasets are never redistributed; see docs/datasets/.")
+    elif page in ("Batch Analysis","Job History","Forensic Reports"):
+        from .jobs import JobStore
+        try: st.dataframe(JobStore().list(limit=50))
+        except Exception as e: st.warning(f"Job store unavailable: {type(e).__name__}")
+        st.info("Batch runs use the same service via CLI competition/analyze; no mock results.")
     else:
-        kinds={"Media Analysis":["jpg","jpeg","png","webp","mp4","mov","mkv","webm","wav","mp3","flac","m4a","ogg"],
+        kinds={"Image Analysis":["jpg","jpeg","png","webp"],
+               "Multimodal Analysis":["jpg","jpeg","png","webp","mp4","mov","mkv","webm","wav","mp3","flac","m4a","ogg"],
                "Video Analysis":["mp4","mov","mkv","webm"],
                "Audio Analysis":["wav","mp3","flac","m4a","ogg"],
                "Audio-Visual Analysis":["mp4","mov","mkv","webm"]}

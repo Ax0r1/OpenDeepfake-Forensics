@@ -21,7 +21,7 @@ def metrics(scores, labels, threshold=0.5):
     spec = tn / (tn + fp) if tn + fp else 0.0
     return {"accuracy": (tp + tn) / n, "precision": prec, "recall_sensitivity": rec,
             "specificity": spec, "f1": 2 * prec * rec / (prec + rec) if prec + rec else 0.0,
-            "fpr": fp / (fp + tn) if fp + tn else 0.0,
+            "fpr": fp / (fp + tn) if fp + tn else 0.0, "far": fp / (fp + tn) if fp + tn else 0.0, "frr": fn / (fn + tp) if fn + tp else 0.0,
             "fnr": fn / (fn + tp) if fn + tp else 0.0,
             "roc_auc": roc_auc(scores, labels), "pr_auc": pr_auc(scores, labels),
             "eer": eer(scores, labels), "balanced_accuracy": balanced_accuracy(scores, labels, threshold), "mcc": mcc(scores, labels, threshold), "average_precision": average_precision(scores, labels), "tpr_at_fpr_1pct": tpr_at_fpr(scores, labels, 0.01), "brier": brier(scores, labels),
@@ -50,15 +50,19 @@ def pr_auc(scores, labels):
     return area
 
 def eer(scores, labels):
-    best, best_t = 1.0, 0.5
-    for i in range(101):
-        t = i / 100
-        c = confusion(scores, labels, t)
-        fpr = c["fp"] / (c["fp"] + c["tn"]) if c["fp"] + c["tn"] else 0
-        fnr = c["fn"] / (c["fn"] + c["tp"]) if c["fn"] + c["tp"] else 0
-        if abs(fpr - fnr) < best:
-            best, best_t = abs(fpr - fnr), (fpr + fnr) / 2
-    return best_t
+    """Authoritative EER: interpolated FAR=FRR crossing on DET points.
+    Returns the error rate, never a threshold (see eer_with_threshold)."""
+    if len(set(labels))<2: return None
+    pts=det_curve(scores,labels)
+    pts=[{"threshold":-1e-9,"fpr":1.0,"fnr":0.0}]+pts+[{"threshold":1.0+1e-9,"fpr":0.0,"fnr":1.0}]
+    pts=sorted(pts,key=lambda d:d["threshold"])
+    for a,b in zip(pts,pts[1:]):
+        da=a["fpr"]-a["fnr"]; db=b["fpr"]-b["fnr"]
+        if da==0: return a["fpr"]
+        if da*db<0:
+            frac=da/(da-db)
+            return a["fpr"]+frac*(b["fpr"]-a["fpr"])
+    return min(pts,key=lambda d:abs(d["fpr"]-d["fnr"]))["fpr"] if pts else None
 
 def brier(scores, labels):
     return sum((s - y) ** 2 for s, y in zip(scores, labels)) / max(len(scores), 1)

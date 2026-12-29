@@ -27,3 +27,14 @@ Not done / unavailable (not claimed):
 - [ ] Full C2PA cryptographic validation - marker detection only
 - [ ] Trained SyncNet lip-sync model - envelope/motion diagnostic only
 - [ ] PostgreSQL/Celery/Redis production deployment - SQLite supported
+
+
+## Final repair pass (v1.1.0 kept)
+PASS: fusion feature schema v2 shared train/inference + checkpoint validation;
+interpolated EER; hardware discovery CPU (GPU NOT VERIFIED here);
+model states READY/CHECKPOINT_MISSING/CHECKPOINT_INVALID/LOAD_FAILED;
+lip-ROI AV diagnostic; 16 dashboard pages; API /hardware /providers;
+CLI hardware/providers/--advisory; Gemini/OpenAI/Anthropic/OpenAI-compatible
+advisory optional, core without keys.
+NOT VERIFIED: GPU/multi-GPU, licensed-dataset training/benchmarks, trained
+SyncNet, full C2PA crypto validation. No benchmark accuracy claimed.

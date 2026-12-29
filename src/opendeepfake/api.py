@@ -113,6 +113,16 @@ try:
                 "max_pending":store().max_pending,
                 "auth_required":bool(os.environ.get("ODF_API_KEY"))}
 
+    @app.get("/api/v1/hardware")
+    def _hardware(x_api_key:str|None=Header(default=None)):
+        _auth(x_api_key)
+        from .hardware import discover,suggest_batch
+        return {"hardware":discover(),"suggestion":suggest_batch()}
+    @app.get("/api/v1/providers")
+    def _providers(x_api_key:str|None=Header(default=None)):
+        _auth(x_api_key)
+        from .providers import provider_status
+        return provider_status()
     @app.get("/api/v1/benchmarks")
     def _benchmarks(x_api_key:str|None=Header(default=None)):
         _auth(x_api_key)

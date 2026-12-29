@@ -254,3 +254,21 @@ Dependencies, datasets and model checkpoints keep their own licences; see
 <p align="center">
   Built by <strong>Mhd.A.Blooshi</strong> · Evidence over hype · INCONCLUSIVE is an honest answer
 </p>
+
+
+## All models / endpoint keys — and without them
+Core forensic analysis works fully offline with **no API key**.
+Optional advisory explanations work with any provider key set in the
+environment: Gemini (`ODF_GEMINI_API_KEY`), OpenAI (`ODF_OPENAI_API_KEY`),
+Anthropic (`ODF_ANTHROPIC_API_KEY`), or any OpenAI-compatible endpoint
+(`ODF_LLM_BASE_URL` + `ODF_LLM_API_KEY` + `ODF_LLM_MODEL`). Advisory output
+never produces or alters the forensic score and no media is sent.
+Trained checkpoints plug in per architecture via
+`ODF_CHECKPOINT_XCEPTION`, `ODF_CHECKPOINT_EFFICIENTNET_B4`,
+`ODF_CHECKPOINT_VIT_BASE`, `ODF_CHECKPOINT_CNN_GRU_TEMPORAL`,
+`ODF_CHECKPOINT_AASIST`, `ODF_CHECKPOINT_RAWNET2`,
+`ODF_CHECKPOINT_WAV2VEC2`, `ODF_CHECKPOINT_SYNCNET`; missing checkpoints
+report `CHECKPOINT_MISSING`, never a fabricated score.
+Hardware is agnostic: `opendeepfake hardware` discovers CPU/CUDA/MPS with
+no fixed VRAM/RAM ceiling; `opendeepfake providers` shows key status
+without exposing keys. Version remains **1.1.0**.

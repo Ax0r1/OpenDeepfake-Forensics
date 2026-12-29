@@ -43,11 +43,11 @@ class TestAdapters(unittest.TestCase):
 
     def test_adapter_no_weights_no_fabrication(self):
         a = ArchitectureAdapter("aasist")
-        self.assertEqual(a.status, "weights_not_bundled")
+        self.assertEqual(a.status, "CHECKPOINT_MISSING")
         with self.assertRaises(RuntimeError):
             a.predict_waveform([0.0] * 16000)
         b = ArchitectureAdapter("xception", checkpoint="/nonexistent.pt")
-        self.assertEqual(b.status, "checkpoint_not_found")
+        self.assertEqual(b.status, "CHECKPOINT_MISSING")
 
 
 class TestDiagnosticHonesty(unittest.TestCase):

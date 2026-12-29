@@ -24,6 +24,24 @@ def analyze(path, fps=1.0, heatmap_dir=None) -> Report:
         modules["video"] = analyze_video(path, fps=fps).to_dict()
         modules["audio"] = analyze_audio(path).to_dict()
         modules["audio_visual"] = analyze_av(path).to_dict()
+    # Optional trained checkpoints (env ODF_CHECKPOINT_<NAME>): real
+    # inference replaces diagnostic score for that modality; missing
+    # checkpoint is reported, never silently substituted.
+    trained={}
+    try:
+        from .adapters import ArchitectureAdapter, SPECS
+        for name,spec in SPECS.items():
+            if spec["modality"] not in modules: continue
+            ad=ArchitectureAdapter(name)
+            trained[name]=ad.status
+            if ad.status=="READY" and spec["modality"]=="image":
+                r=ad.predict_image(path)
+                modules["image"].update({"score":r["score"],"confidence":0.8,
+                    "evidence_kind":"trained_model","operational_classifier":True,
+                    "method":name,"evidence":{**modules["image"].get("evidence",{}),
+                    "trained_model":r}})
+    except Exception as e:
+        trained["error"]=type(e).__name__
     fusion = fuse(modules)
     provenance = analyze_provenance(path)
     limitations = []
@@ -38,4 +56,4 @@ def analyze(path, fps=1.0, heatmap_dir=None) -> Report:
         overall_assessment=fusion["assessment"], limitations=sorted(set(limitations)),
         reproducibility={"platform_version": VERSION, "python": sys.version.split()[0],
                          "os": platform.system(), "fps": fps,
-                         "methods": {k: v["method"] for k, v in modules.items()}})
+                         "methods": {k: v["method"] for k, v in modules.items()}, "trained_model_states": trained})

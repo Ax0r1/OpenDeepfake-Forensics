@@ -22,29 +22,29 @@ MODELS = [
   "modality":"audio_visual","status":"diagnostic_operational","evidence_kind":"diagnostic_signal","operational_classifier":False,"license":"Apache-2.0 (this project)",
   "training_data":"none","limitations":"dubbing/editing cause mismatch"},
  {"name":"xception","version":"adapter-1.0","architecture":"XceptionNet (PyTorch)",
-  "modality":"image","status":"weights_not_bundled","license":"operator must verify checkpoint license",
+  "modality":"image","status":"CHECKPOINT_MISSING","license":"operator must verify checkpoint license",
   "training_data":"operator-supplied (e.g. FaceForensics++ under its terms)",
   "limitations":"requires licensed checkpoint + torch"},
  {"name":"efficientnet-b4","version":"adapter-1.0","architecture":"EfficientNet-B4 (PyTorch)",
-  "modality":"image","status":"weights_not_bundled","license":"operator must verify checkpoint license",
+  "modality":"image","status":"CHECKPOINT_MISSING","license":"operator must verify checkpoint license",
   "training_data":"operator-supplied","limitations":"requires licensed checkpoint + torch"},
  {"name":"vit-base","version":"adapter-1.0","architecture":"Vision Transformer baseline",
-  "modality":"image","status":"weights_not_bundled","license":"operator must verify checkpoint license",
+  "modality":"image","status":"CHECKPOINT_MISSING","license":"operator must verify checkpoint license",
   "training_data":"operator-supplied","limitations":"requires licensed checkpoint + torch"},
  {"name":"cnn-gru-temporal","version":"adapter-1.0","architecture":"CNN frame encoder + GRU",
-  "modality":"video","status":"weights_not_bundled","license":"operator must verify",
+  "modality":"video","status":"CHECKPOINT_MISSING","license":"operator must verify",
   "training_data":"operator-supplied","limitations":"requires licensed checkpoint + torch"},
  {"name":"aasist","version":"adapter-1.0","architecture":"AASIST audio spoofing",
-  "modality":"audio","status":"weights_not_bundled","license":"operator must verify (ASVspoof terms)",
+  "modality":"audio","status":"CHECKPOINT_MISSING","license":"operator must verify (ASVspoof terms)",
   "training_data":"operator-supplied","limitations":"requires licensed checkpoint + torch"},
  {"name":"rawnet2","version":"adapter-1.0","architecture":"RawNet2 raw waveform",
-  "modality":"audio","status":"weights_not_bundled","license":"operator must verify",
+  "modality":"audio","status":"CHECKPOINT_MISSING","license":"operator must verify",
   "training_data":"operator-supplied","limitations":"requires licensed checkpoint + torch"},
  {"name":"wav2vec2","version":"adapter-1.0","architecture":"wav2vec 2.0 features + head",
-  "modality":"audio","status":"weights_not_bundled","license":"operator must verify model license",
+  "modality":"audio","status":"CHECKPOINT_MISSING","license":"operator must verify model license",
   "training_data":"operator-supplied","limitations":"requires licensed checkpoint + transformers"},
  {"name":"syncnet","version":"adapter-1.0","architecture":"SyncNet-style AV sync",
-  "modality":"audio_visual","status":"weights_not_bundled","license":"operator must verify",
+  "modality":"audio_visual","status":"CHECKPOINT_MISSING","license":"operator must verify",
   "training_data":"operator-supplied","limitations":"requires licensed checkpoint + torch"},
 ]
 
@@ -54,6 +54,9 @@ def list_models():
     for m in MODELS:
         d=dict(m)
         if d["name"] in SPECS:
+            from .adapters import ArchitectureAdapter
+            try: d["status"]=ArchitectureAdapter(d["name"]).status
+            except Exception: d["status"]="LOAD_FAILED"
             d.update({k:v for k,v in SPECS[d["name"]].items() if k not in d})
             d["evidence_kind"]="trained_model_when_checkpoint_supplied"
             d["operational_classifier"]=False
