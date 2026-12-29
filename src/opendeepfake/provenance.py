@@ -45,6 +45,20 @@ def analyze_provenance(path) -> dict:
     sw = re.findall(rb"(?:Software|CreatorTool|Producer)[^\x00<]{0,80}", data[: 1024 * 1024])
     if sw:
         result["software_strings"] = [s.decode(errors="ignore")[:120] for s in sw[:5]]
+    # Optional cryptographic C2PA validation when c2pa-python is installed.
+    try:
+        import c2pa as _c2pa
+        reader = _c2pa.Reader(str(p))
+        manifest = reader.json()
+        result["c2pa"].update(validation_level="cryptographic_sdk",
+            cryptographic_validation="RUN", manifest_present=bool(manifest),
+            status="credential_validated_by_sdk" if manifest else "credential_unavailable",
+            note="SDK validation run; trust depends on configured trust list.")
+    except ImportError:
+        result["c2pa"]["sdk"] = "c2pa-python not installed (pip install c2pa-python)"
+    except Exception as e:
+        result["c2pa"].update(cryptographic_validation="FAILED",
+            sdk_error=type(e).__name__)
     result["interpretation"] = ("Provenance is reported independently of detector scores. "
                                 "Missing credentials do not imply manipulation.")
     return result
