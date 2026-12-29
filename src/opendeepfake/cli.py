@@ -6,7 +6,7 @@ from pathlib import Path
 from .service import analyze
 from .reporting import write_pdf
 from .registry import list_models, get_model
-from .security import ValidationError
+from .security import ValidationError, validate_file
 
 def _print(obj): print(json.dumps(obj,indent=2,default=str))
 
@@ -45,9 +45,12 @@ def main(argv=None):
     args=ap.parse_args(argv)
     try:
         if args.cmd=="analyze":
+            info=validate_file(args.file)
+            if args.kind!="media" and info["media_type"]!=args.kind:
+                print(json.dumps({"error":f"file is {info['media_type']}, not {args.kind}; "
+                                  f"use 'analyze {info['media_type']}' or 'analyze media'"}),
+                      file=sys.stderr); return 2
             report=analyze(args.file,fps=args.fps,heatmap_dir=args.heatmap_dir)
-            if args.kind!="media" and report.media_type!=args.kind:
-                print(f"warning: file is {report.media_type}, not {args.kind}",file=sys.stderr)
             if args.advisory:
                 from .providers import advise
                 print(json.dumps({"advisory":advise(report.to_dict())},indent=2))
@@ -139,7 +142,12 @@ def main(argv=None):
             if args.out: Path(args.out).write_text(json.dumps(result,indent=2,default=str))
             _print(result); return 0
         if args.cmd=="serve":
-            from .api import serve; serve(args.host,args.port); return 0
+            from .api import serve
+            try:
+                serve(args.host,args.port)
+            except RuntimeError as e:
+                print(json.dumps({"error":str(e)}),file=sys.stderr); return 2
+            return 0
     except (ValidationError,FileNotFoundError,ValueError) as e:
         print(json.dumps({"error":str(e)}),file=sys.stderr); return 2
     return 0

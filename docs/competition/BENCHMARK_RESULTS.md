@@ -50,7 +50,8 @@ required; DSP statistics alone do not generalise to every generator.
 - CPU DSP features only; no neural checkpoint was available here.
 - The shipped heuristic is at chance level on this data (AUC 0.517)
   and must not be presented as a validated spoof detector.
-- Image/video benchmarks remain NOT RUN (no licensed data here).
+- Video benchmark remains NOT RUN; an image benchmark (CIFAKE, not
+  face deepfake) was added later the same day - see below.
 
 ## LFCC-MLP ensemble + DSP fusion (2026-12-29, same eval subset)
 
@@ -94,3 +95,140 @@ essentially tied (0.239 vs 0.238), and ~24% equal error on unseen
 attacks is still far from competition-winning. A frame-level neural
 model (AASIST/RawNet2/wav2vec) trained on the full data remains the
 next step; it was NOT RUN here (no torch/GPU/licensed weights).
+
+## Image benchmark — CIFAKE (2026-12-29, CPU, NOT face deepfake)
+
+No legally clear, account-free **face-deepfake** dataset was feasible:
+FaceForensics++/Celeb-DF/DFDC require an agreement/account; 140k Real
+and Fake Faces requires a Kaggle account and its licence is "Other"
+(FFHQ CC BY-NC-SA, StyleGAN terms unclear); a DF40-derived Hugging Face
+mirror had a card/metadata licence mismatch. Instead the image pipeline
+was benchmarked on **CIFAKE** (Bird & Lotfi 2024, arXiv:2303.14126):
+32x32 real CIFAR-10 images vs Stable Diffusion v1.4 generations. The
+ungated Hugging Face mirror `yanbax/CIFAKE_autotrain_compatible` states
+the MIT licence (as does the original Kaggle card); no account or card
+was used and no data is redistributed here. Only selected entries were
+fetched via HTTP range requests (38.6 MB of the 89.8 MB archive).
+Machine-readable output: `benchmarks/image_results.json`; reproduce with
+`python scripts/benchmark_image.py --work /tmp/odf_image_bench`.
+
+**Scope warning: these numbers measure small AI-generated vs real
+images only. They are not face-deepfake accuracy and must not be
+presented as such.**
+
+Protocol: the mirror removed the official CIFAKE test split, so a
+deterministic stratified seed-42 split was drawn from its train pool
+(train 2,000/class, dev 500/class, test 1,000/class, disjoint by
+filename; no grouping metadata, so near-duplicate leakage cannot be
+ruled out). Systems: (1) shipped image heuristic, frozen, threshold
+0.5; (2) logistic regression trained here on 49 forensic/frequency
+features (noise/ELA/FFT/DCT bands, gradients, colour), Platt-calibrated
+on dev, threshold from the dev EER point. Checkpoint:
+`checkpoints/image_cifake_logreg.json` (SHA-256
+`0a18886ac075b9cc80e39325911f575054daef4254f44d5d839dd5e143186b00`).
+It is **not integrated** into the shipped image detector: a 32x32
+CIFAKE classifier is not a general/face deepfake detector.
+
+| System (test, n=2,000) | ROC-AUC | AP | EER | Balanced acc. | MCC | TPR@1%FPR | Brier | ECE |
+|---|---|---|---|---|---|---|---|---|
+| Forensic/frequency logreg (trained here) | **0.955** [0.947, 0.963] | 0.950 | 0.109 | 0.892 | 0.784 | 0.479 | 0.082 | 0.023 |
+| Shipped image heuristic | 0.657 [0.634, 0.682] | 0.636 | 0.379 | 0.502 | 0.037 | 0.039 | 0.384 | 0.375 |
+
+Dev logreg AUC 0.945, EER 0.132. The heuristic ranks better than
+chance (AUC 0.657) but almost never crosses its shipped 0.5 threshold
+on 32x32 images (recall 0.005), so its operating-point accuracy is
+chance level — the same failure shape as the audio heuristic.
+
+Robustness (frozen systems, 1,000-image test subset, logreg AUC):
+JPEG q75 0.954, brightness +20 0.952, Gaussian noise sigma=5 0.933,
+JPEG q50 0.930 (but balanced accuracy at the frozen threshold falls to
+0.669), Gaussian blur 0.688, half-downscale-then-up 0.658 (balanced
+accuracy 0.500 for both). The classifier leans on high-frequency
+evidence that blur/resizing destroys; augmentation with those
+transforms is required before any operational use. Video and
+face-deepfake benchmarks remain NOT RUN (no legally usable data here).
+
+## Audio upgrade — CQCC-like extra front end + stacking (2026-12-29, same eval subset)
+
+Supersedes the LFCC-MLP + DSP fusion checkpoint above as the default
+audio score (same seed-42 dev/eval subsamples, same enlarged train
+partition: 11,574 kept, 2,575 bonafide / 8,999 spoof, attacks
+A01-A06; eval attacks A07-A19 unseen). Checkpoint
+`checkpoints/audio_lfcc_mlp_asvspoof2019.json`, SHA-256
+`ef76e8140b896064a8688bb368ad9eb6fe57725ef6ae4e79e7aefa35ac3340ce`
+(2.1 MB). Reproduce with `scripts/train_audio_lfcc.py --work <bench
+data dir>` (feature caches `*_lfcc.npz`/`*_extra.npz` are reused when
+present; `--fusion-json` reuses precomputed LOAO stacking).
+Machine-readable output: `benchmarks/asvspoof2019_la_lfcc_results.json`.
+
+- New 439-d extra front end (`extra_pooled` in
+  `src/opendeepfake/audio_lfcc.py`, NumPy/CPU only): CQCC-like
+  constant-Q cepstra (48 log-spaced filters, DCT-20 + delta/delta2,
+  pooled), CQCC log-energies, MFCC-style mel cepstra, octave-subband
+  flatness/centroid/energy statistics, spectral slope, low-energy
+  ("silence") frame spectrum, phase-deviation statistics, band-energy
+  modulation spectrum, temporal autocorrelations, utterance-thirds
+  cepstral contrasts.
+- Components: MLP ensemble on LFCC (8 members, hidden 64/128/256,
+  feature-noise augmentation), MLP ensemble on the extra vector
+  (8 members, noise + feature dropout), logistic regression on the
+  extra vector, DSP logistic regression retrained on the enlarged
+  train set. Early stopping on dev AUC for MLP members.
+- Fusion: component logits standardised, combined with
+  leave-one-attack-out stacking weights from the train partition
+  (each fold holds out one attack A01-A06 and a disjoint set of
+  bonafide speakers; a second attack is the early-stopping validation
+  fold), weights shrunk 50% toward equal standardised weights as a
+  guard against over-trusting whichever component wins on known
+  attack families. LOAO out-of-fold AUCs: LFCC-MLP 0.922,
+  extra-MLP 0.794, extra-logreg 0.758, DSP-logreg 0.642, stacked
+  (shrunk) 0.918, stacked (unshrunk) 0.931 — note the extra front end
+  is much weaker on held-out *known* families than on the unseen eval
+  families, which is why shrinkage was applied. Platt calibration and
+  the EER threshold come from dev only; eval was scored for reporting
+  under the same protocol as before.
+
+| System (eval subsample, unseen attacks) | ROC-AUC | AP | EER | Balanced acc. | MCC | TPR@1%FPR |
+|---|---|---|---|---|---|---|
+| **Fused stacking (integrated)** | **0.961** [0.951, 0.971] | 0.969 | 0.100 | 0.801 | 0.653 | 0.727 |
+| Extra-front-end MLP ensemble alone | **0.978** | **0.982** | **0.077** | — | — | — |
+| Extra-front-end logistic regression | 0.964 | 0.971 | 0.100 | — | — | — |
+| LFCC-MLP ensemble alone | 0.847 | 0.880 | 0.243 | — | — | — |
+| DSP logistic regression (retrained) | 0.832 | 0.875 | 0.235 | — | — | — |
+| Previous fused checkpoint (above) | 0.857 [0.830, 0.880] | 0.887 | 0.239 | 0.750 | 0.567 | 0.494 |
+
+Dev fused AUC 0.9997, EER 0.010. Per-attack fused AUC: A07/A08/A09/
+A16/A19 1.000, A11 0.997, A14 0.990, A15 0.983, A13 0.980, A12 0.977,
+A10 0.966, A17 0.828, **A18 0.777** — the previous near-chance
+attacks A12/A13 are now detected by the extra front end
+(extra-MLP A12 0.9999, A13 0.9989); A17/A18 (voice conversion) remain
+the hardest. Balanced accuracy at the dev-EER threshold is 0.801
+(recall 0.607 at FPR 0.006): the dev threshold is conservative for
+unseen attacks, so the score ranking (AUC/EER) is stronger than the
+fixed operating point.
+
+Extra-front-end block ablation (logistic regression per block, eval
+AUC): utterance-thirds 0.901, silence spectrum 0.887, modulation
+0.791, CQCC cepstra 0.749, energy 0.739, phase 0.728, autocorrelation
+0.716, MFCC 0.697, subband 0.697, CQCC log-energies 0.658, slope
+0.612; no single block explains the result — removing any one block
+leaves eval AUC >= 0.948.
+
+Other CPU methods tried on the same cached features and **not
+shipped** (eval AUC/EER): Nyström kernel-ridge RBF on extra
+0.970/0.085, hinge SVM on Nyström features 0.959/0.103, ExtraTrees
+(random-forest-like, 100 trees) on extra 0.958/0.108 and on LFCC
+0.806/0.278, joint LFCC+extra MLP 0.962/0.100, LFCC kernel-ridge
+0.847/0.233, LDA/logreg on LFCC <=0.833, diagonal QDA/GMM-style
+Gaussian models on LFCC ~0.75. scikit-learn is not installed in this
+environment, so gradient boosting / random forest / SVM were
+implemented in NumPy for these attempts; no GPU was used.
+
+Honest summary: on identical eval data the integrated score improves
+from AUC 0.857/EER 0.239 to **0.961/0.100**, and the extra-front-end
+MLP component alone reaches 0.978/0.077. This is still a subsample
+(994 of 71k eval), English TTS/VC only, pooled-feature MLPs — not
+AASIST/RawNet2/wav2vec, not full official eval, and ~8-10% equal
+error on unseen attacks is not competition-winning. Silence/thirds
+features may partly exploit recording/vocoder artefacts of this
+dataset; cross-dataset validation remains NOT RUN.

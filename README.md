@@ -13,13 +13,14 @@
   <a href="https://github.com/Ax0r1/OpenDeepfake-Forensics/actions"><img alt="CI" src="https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white"></a>
   <img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-blue">
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white">
-  <img alt="Tests 20" src="https://img.shields.io/badge/tests-60%20passing-brightgreen">
+  <img alt="Tests 83" src="https://img.shields.io/badge/tests-83%20passing-brightgreen">
   <img alt="Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-green">
   <img alt="Local first" src="https://img.shields.io/badge/processing-local--first-purple">
 </p>
 
 <p align="center">
   <a href="#how-to-use-it">How to use it</a> ·
+  <a href="#competition-demo">Competition demo</a> ·
   <a href="#detectors">Detectors</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#api-cli-and-dashboard">API / CLI / Dashboard</a> ·
@@ -77,6 +78,23 @@ opendeepfake models list
 
 Always inspect the module scores, suspicious frames/intervals, provenance
 status and limitations in the report — never rely on one number alone.
+
+## Competition demo
+
+One command generates synthetic sample media locally (no download, no
+upload, no API key) and analyses an image, an audio file and a video
+through the real CLI, validating the three JSON reports:
+
+```bash
+./scripts/demo.sh
+```
+
+Samples and reports land in `artifacts/demo/`; the same samples then
+exercise the REST API and the dashboard. The fixtures are synthetic —
+their scores prove the pipeline runs end to end, not detection
+accuracy. Full bilingual (English/Arabic) walkthrough, expected
+output, API/dashboard demo steps, a five-minute judge script and
+troubleshooting: [docs/competition/DEMO.md](docs/competition/DEMO.md).
 
 ## Detectors
 
@@ -214,18 +232,27 @@ and a sealed-set benchmark protocol are in
 sealed benchmarks require legally obtained datasets and a GPU.
 Real-data benchmarks have been run: ASVspoof 2019 LA subsample
 (official partitions, unseen eval attacks, identical seed-42 eval
-set) - integrated LFCC-MLP ensemble + DSP fusion ROC-AUC 0.857,
-EER 0.239; DSP logistic regression alone 0.831 / 0.238; shipped
-heuristic AUC 0.517 (chance level).
+set) - integrated LFCC + CQCC-like extra-front-end MLP ensembles with
+logistic stacking ROC-AUC 0.961, EER 0.100 (extra-front-end MLP alone
+0.978 / 0.077); DSP logistic regression alone 0.831 / 0.238; shipped
+heuristic AUC 0.517 (chance level). Image pipeline: CIFAKE
+(32x32 AI-generated vs real, MIT-stated, **not face deepfake**)
+forensic/frequency logistic regression test ROC-AUC 0.955,
+EER 0.109; shipped image heuristic AUC 0.657, chance-level at its
+0.5 threshold; blur/downscale robustness collapse documented.
 See [docs/competition/BENCHMARK_RESULTS.md](docs/competition/BENCHMARK_RESULTS.md).
+Judges/reviewers: the one-command demo package is
+[docs/competition/DEMO.md](docs/competition/DEMO.md) (`./scripts/demo.sh`).
 
 ## Honest limits
 
-- **Only one subsampled audio benchmark exists** (ASVspoof 2019 LA,
-  above). No image/video or full official-eval accuracy is claimed.
+- **Benchmarks are subsampled and narrow** (ASVspoof 2019 LA audio;
+  CIFAKE 32x32 AI-generated-vs-real images, not faces). No
+  face-deepfake, video or full official-eval accuracy is claimed.
 - Image/video signals are diagnostic DSP evidence, not trained
   classifiers (`evidence_kind: diagnostic_signal`). The audio score is
-  a small trained LFCC-MLP ensemble (ASVspoof 2019 LA English TTS/VC;
+  a small trained LFCC + CQCC-like extra-front-end MLP ensemble
+  (ASVspoof 2019 LA English TTS/VC;
   measured limits in the benchmark doc), not AASIST/RawNet2/wav2vec.
   Learned fusion
   is trained on in-repo synthetic fixtures with held-out calibration;

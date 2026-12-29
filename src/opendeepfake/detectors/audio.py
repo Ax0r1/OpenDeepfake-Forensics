@@ -124,18 +124,24 @@ def analyze_audio(path) -> ModuleResult:
     suspicious = [s for s in f["segments"] if s["spectral_flatness"] > 0.45 and s["voiced_ratio"] > 0.3]
     evidence["suspicious_intervals"] = suspicious
     evidence["dsp_heuristic_score"] = round(score, 4)
-    # Trained LFCC-MLP ensemble + DSP-logreg fusion, when its checkpoint
-    # is present. Falls back to the heuristic above; never fabricates.
+    # Trained LFCC + extra-front-end MLP ensembles with logreg/DSP
+    # stacking, when its checkpoint is present. Falls back to the
+    # heuristic above; never fabricates.
     try:
-        from ..audio_lfcc import lfcc_pooled, load_checkpoint, predict
+        from ..audio_lfcc import extra_pooled, lfcc_pooled, load_checkpoint, predict
         ck = load_checkpoint()
         if ck is not None:
             x, sr = decode_wav(path)
-            pred = predict(ck, lfcc_pooled(x, sr), f)
+            pred = predict(ck, lfcc_pooled(x, sr), f,
+                           extra=extra_pooled(x, sr) if ck.get("extra") else None)
             evidence["trained_model"] = {
                 "name": ck.get("model"),
                 "lfcc_mlp_score": round(pred["lfcc_mlp_score"], 4),
                 "member_score_std": round(pred["member_score_std"], 4),
+                "extra_mlp_score": (round(pred["extra_mlp_score"], 4)
+                                    if pred.get("extra_mlp_score") is not None else None),
+                "extra_logreg_score": (round(pred["extra_logreg_score"], 4)
+                                       if pred.get("extra_logreg_score") is not None else None),
                 "dsp_logreg_score": (round(pred["dsp_logreg_score"], 4)
                                      if pred["dsp_logreg_score"] is not None else None),
                 "fused_calibrated_score": round(pred["score"], 4),
@@ -144,11 +150,12 @@ def analyze_audio(path) -> ModuleResult:
             }
             return ModuleResult(
                 "audio", True, pred["score"], conf, evidence,
-                ["Trained LFCC-MLP ensemble + DSP fusion (ASVspoof 2019 LA, "
-                 "English TTS/VC); not AASIST/RawNet2/wav2vec and not proof. "
+                ["Trained LFCC + CQCC-like extra-front-end MLP ensembles with "
+                 "logistic stacking (ASVspoof 2019 LA, English TTS/VC); not "
+                 "AASIST/RawNet2/wav2vec and not proof. "
                  "See docs/competition/BENCHMARK_RESULTS.md for measured error.",
                  "Language, accent, codec and recording environment affect this score."],
-                "lfcc-mlp-ensemble+dsp-fusion (trained, ASVspoof 2019 LA)",
+                "lfcc+extra-mlp-ensemble+stacking (trained, ASVspoof 2019 LA)",
                 evidence_kind="trained_model", operational_classifier=True)
     except Exception as e:  # noqa: BLE001 - heuristic fallback, reported
         evidence["trained_model_error"] = type(e).__name__

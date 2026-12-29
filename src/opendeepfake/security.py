@@ -33,8 +33,8 @@ def safe_join(base, name):
         raise ValidationError("path traversal rejected")
     return target
 
-def sniff(path) -> str:
-    data = Path(path).read_bytes()[:64]
+def sniff_bytes(data: bytes) -> str:
+    data = bytes(data[:64])
     if len(data) >= 12 and data[4:8] == b"ftyp":
         return "video/mp4"
     if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
@@ -47,6 +47,28 @@ def sniff(path) -> str:
         if data.startswith(magic) and mime not in ("image/webp","audio/wav","video/mp4"):
             return mime
     return "application/octet-stream"
+
+def sniff(path) -> str:
+    return sniff_bytes(Path(path).read_bytes()[:64])
+
+def media_type_for(filename: str, data: bytes | None = None) -> str | None:
+    """Media type implied by extension, cross-checked against magic bytes
+    when data is supplied. Returns None for unsupported/mismatched files."""
+    ext = Path(str(filename)).suffix.lower()
+    media = EXT_TYPE.get(ext)
+    if media is None:
+        return None
+    if data is not None:
+        if not data:
+            return None
+        mime = sniff_bytes(data)
+        if mime != "application/octet-stream" and not mime.startswith(media + "/"):
+            return None
+        # Formats with reliable magic must actually carry it (mirrors
+        # validate_file); container formats are probed by ffmpeg later.
+        if mime == "application/octet-stream" and ext in (".jpg", ".jpeg", ".png", ".wav", ".flac"):
+            return None
+    return media
 
 def validate_file(path, max_bytes=MAX_BYTES) -> dict:
     p = Path(path)

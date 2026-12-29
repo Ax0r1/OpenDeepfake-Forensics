@@ -1,0 +1,236 @@
+{
+  "benchmark": "CIFAKE image benchmark (subsampled, own split from train pool)",
+  "scope_warning": "32x32 general AI-generated (Stable Diffusion 1.4) vs real (CIFAR-10) images. NOT faces, NOT deepfakes; no face-deepfake accuracy is claimed.",
+  "dataset": {
+    "name": "CIFAKE: Real and AI-Generated Synthetic Images",
+    "source_url": "https://huggingface.co/datasets/yanbax/CIFAKE_autotrain_compatible",
+    "archive_url": "https://huggingface.co/datasets/yanbax/CIFAKE_autotrain_compatible/resolve/main/train.zip",
+    "archive_bytes": 89808722,
+    "archive_entries": 100000,
+    "license": "MIT (stated on HF mirror card and original Kaggle card; verified 2026-12-29, ungated, no account/card)",
+    "citation": "Bird & Lotfi 2024, arXiv:2303.14126; Krizhevsky & Hinton 2009 (CIFAR-10)",
+    "face_deepfake_blocker": "FaceForensics++/Celeb-DF/DFDC need agreement/account; 140k Real and Fake Faces needs a Kaggle account and its licence is 'Other' (FFHQ CC BY-NC-SA, StyleGAN terms unclear); a DF40-derived HF mirror had card/metadata licence mismatch. No legally clear, account-free face-deepfake set was feasible.",
+    "official_test_split": false,
+    "split_note": "Mirror removed official test split; deterministic stratified seed-42 split from train pool, disjoint by filename; no grouping metadata, near-duplicate leakage cannot be ruled out."
+  },
+  "protocol": {
+    "seed": 42,
+    "per_class": {
+      "train": 2000,
+      "dev": 500,
+      "test": 1000
+    },
+    "kept": {
+      "train": 4000,
+      "dev": 1000,
+      "test": 2000
+    },
+    "threshold_from": "dev EER point (logreg)",
+    "calibration": "Platt on dev (logreg only)",
+    "hardware": "CPU only, no GPU",
+    "archive_bytes_fetched_via_ranges": 38641166,
+    "runtime_s": 619.9
+  },
+  "features": [
+    "noise_cv",
+    "ela_cv",
+    "ela_mean",
+    "hf_ratio",
+    "blockiness",
+    "channel_correlation",
+    "face_bg_noise_ratio",
+    "sharpness",
+    "chan0_mean",
+    "chan0_std",
+    "chan1_mean",
+    "chan1_std",
+    "chan2_mean",
+    "chan2_std",
+    "sat_mean",
+    "sat_std",
+    "gray_mean",
+    "gray_std",
+    "gray_skew",
+    "gray_kurtosis",
+    "grad_mean",
+    "grad_std",
+    "grad_p90",
+    "lap_std",
+    "resid_std",
+    "resid_kurtosis",
+    "ela75_mean",
+    "colorfulness",
+    "gray_entropy",
+    "edge_density",
+    "rg_diff",
+    "rb_diff",
+    "gb_diff",
+    "chroma_resid_std",
+    "spec_centroid",
+    "fft_band0",
+    "fft_band1",
+    "fft_band2",
+    "fft_band3",
+    "fft_band4",
+    "fft_band5",
+    "fft_band6",
+    "fft_band7",
+    "dct_band0",
+    "dct_band1",
+    "dct_band2",
+    "dct_band3"
+  ],
+  "checkpoint": {
+    "path": "checkpoints/image_cifake_logreg.json",
+    "sha256": "0a18886ac075b9cc80e39325911f575054daef4254f44d5d839dd5e143186b00"
+  },
+  "dev": {
+    "logreg": {
+      "accuracy": 0.868,
+      "balanced_accuracy": 0.868,
+      "precision": 0.868,
+      "recall_sensitivity": 0.868,
+      "specificity": 0.868,
+      "f1": 0.868,
+      "mcc": 0.736,
+      "roc_auc": 0.945168,
+      "pr_auc": 0.9411163480162046,
+      "eer": 0.132,
+      "tpr_at_fpr_1pct": 0.358,
+      "brier": 0.09101514888987595,
+      "ece": 0.024482900164583085,
+      "confusion": {
+        "tp": 434,
+        "fp": 66,
+        "tn": 434,
+        "fn": 66
+      },
+      "samples": 1000
+    },
+    "heuristic": {
+      "accuracy": 0.505,
+      "balanced_accuracy": 0.505,
+      "precision": 1.0,
+      "recall_sensitivity": 0.01,
+      "specificity": 1.0,
+      "f1": 0.019801980198019802,
+      "mcc": 0.07088812050083358,
+      "roc_auc": 0.670404,
+      "pr_auc": 0.6452793533181903,
+      "eer": 0.366,
+      "tpr_at_fpr_1pct": 0.04,
+      "brier": 0.3791666527914318,
+      "ece": 0.37093340635435423,
+      "confusion": {
+        "tp": 5,
+        "fp": 0,
+        "tn": 500,
+        "fn": 495
+      },
+      "samples": 1000
+    }
+  },
+  "test": {
+    "logreg": {
+      "accuracy": 0.892,
+      "balanced_accuracy": 0.892,
+      "precision": 0.9032921810699589,
+      "recall_sensitivity": 0.878,
+      "specificity": 0.906,
+      "f1": 0.8904665314401623,
+      "mcc": 0.7843075088270082,
+      "roc_auc": 0.954972,
+      "pr_auc": 0.9497164933687565,
+      "eer": 0.109,
+      "tpr_at_fpr_1pct": 0.479,
+      "brier": 0.08235958971105044,
+      "ece": 0.02311985980092453,
+      "confusion": {
+        "tp": 878,
+        "fp": 94,
+        "tn": 906,
+        "fn": 122
+      },
+      "samples": 2000,
+      "roc_auc_ci95": {
+        "metric": "roc_auc",
+        "rounds": 500,
+        "low": 0.9470386195694356,
+        "high": 0.9627411743175416
+      }
+    },
+    "heuristic": {
+      "accuracy": 0.502,
+      "balanced_accuracy": 0.502,
+      "precision": 0.8333333333333334,
+      "recall_sensitivity": 0.005,
+      "specificity": 0.999,
+      "f1": 0.009940357852882702,
+      "mcc": 0.0365697329692419,
+      "roc_auc": 0.6572795,
+      "pr_auc": 0.6356018891340298,
+      "eer": 0.379,
+      "tpr_at_fpr_1pct": 0.039,
+      "brier": 0.38361401505834763,
+      "ece": 0.3754112312285671,
+      "confusion": {
+        "tp": 5,
+        "fp": 1,
+        "tn": 999,
+        "fn": 995
+      },
+      "samples": 2000,
+      "roc_auc_ci95": {
+        "metric": "roc_auc",
+        "rounds": 500,
+        "low": 0.6337386504699858,
+        "high": 0.6817167101240109
+      }
+    }
+  },
+  "robustness_test_subset": {
+    "jpeg75": {
+      "samples": 1000,
+      "logreg_roc_auc": 0.954068,
+      "logreg_balanced_accuracy_at_frozen_threshold": 0.891,
+      "heuristic_roc_auc": 0.626482
+    },
+    "jpeg50": {
+      "samples": 1000,
+      "logreg_roc_auc": 0.929732,
+      "logreg_balanced_accuracy_at_frozen_threshold": 0.669,
+      "heuristic_roc_auc": 0.664848
+    },
+    "downscale_half": {
+      "samples": 1000,
+      "logreg_roc_auc": 0.657888,
+      "logreg_balanced_accuracy_at_frozen_threshold": 0.5,
+      "heuristic_roc_auc": 0.594304
+    },
+    "blur": {
+      "samples": 1000,
+      "logreg_roc_auc": 0.687624,
+      "logreg_balanced_accuracy_at_frozen_threshold": 0.5,
+      "heuristic_roc_auc": 0.600014
+    },
+    "noise_sigma5": {
+      "samples": 1000,
+      "logreg_roc_auc": 0.932876,
+      "logreg_balanced_accuracy_at_frozen_threshold": 0.843,
+      "heuristic_roc_auc": 0.565568
+    },
+    "brightness_plus20": {
+      "samples": 1000,
+      "logreg_roc_auc": 0.951676,
+      "logreg_balanced_accuracy_at_frozen_threshold": 0.885,
+      "heuristic_roc_auc": 0.64366
+    }
+  },
+  "honest_limits": [
+    "Not face/deepfake data; do not generalise to face manipulation.",
+    "32x32 images only; one generator (Stable Diffusion 1.4) vs CIFAR-10 reals.",
+    "Own split from the mirror's train pool, not the official CIFAKE test set.",
+    "Logistic regression on hand-crafted features, not a CNN/ViT; no GPU used.",
+    "Heuristic threshold 0.5 is its shipped operating point, not tuned here."
+  ]
+}

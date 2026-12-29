@@ -83,3 +83,64 @@ No checkpoints or benchmark metrics fabricated.
   0.238 on identical seed-42 eval data. AUC/AP/MCC improved; EER tied.
 - NOT RUN: AASIST/RawNet2/wav2vec (no torch/GPU/licensed weights),
   full official eval, image/video benchmarks. No superiority claimed.
+
+## Audio model upgrade 2026-12-29 (CQCC-like extra front end, same protocol)
+- PASS: 439-d extra front end (CQCC-like constant-Q cepstra, MFCC,
+  octave-subband, low-energy/silence spectrum, phase, modulation,
+  autocorrelation, utterance-thirds) + MLP ensembles on both front
+  ends + extra logreg + DSP logreg, leave-one-attack-out stacking
+  weights (held attack + held bonafide speakers; 50% shrinkage toward
+  equal weights), Platt/threshold from dev only. Same seed-42 eval
+  subset: fused ROC-AUC 0.961 [0.951, 0.971], AP 0.969, EER 0.100;
+  extra-MLP component alone 0.978 / AP 0.982 / EER 0.077. Checkpoint
+  SHA-256 ef76e8140b896064a8688bb368ad9eb6fe57725ef6ae4e79e7aefa35ac3340ce.
+- Attempts not shipped: kernel-ridge/SVM-RBF (Nyström) on extra
+  0.970/0.959, ExtraTrees on extra 0.958, LFCC+extra joint MLP 0.962,
+  GMM/diag-QDA and LFCC kernel methods <=0.85 (see benchmark doc).
+- NOT RUN: AASIST/RawNet2/wav2vec (no torch/GPU/licensed weights),
+  full official eval. No superiority claimed.
+
+## Competition demo package 2026-12-29 (v1.1.0 kept)
+- PASS: `scripts/demo.sh` one-command demo - generates deterministic
+  synthetic image/audio/video locally (seed 42, no network/API key),
+  runs CLI analyze image/audio/video, writes JSON reports + heatmap +
+  PDF and validates them (`demo-ok`). Samples are pipeline fixtures,
+  not accuracy evidence; calibrated fusion saturates at 1.000 on them
+  and the demo prints per-module/weighted scores beside it.
+- PASS: bilingual (English/Arabic) `docs/competition/DEMO.md` linked
+  from README demo section; expected output, API/dashboard walkthrough,
+  five-minute judge script, troubleshooting, honest limits.
+- PASS: API verified end to end with FastAPI TestClient and real
+  uvicorn+curl (health/models, image/audio/video submit 202 -> poll ->
+  completed -> report -> PDF download -> delete; auth 401/200).
+  Dashboard verified with Streamlit AppTest (all 16 pages, image/
+  audio/video upload+analyze, benchmark-page error handling) and a
+  real `streamlit run` server (HTTP 200, `/_stcore/health` ok).
+- Bugs fixed: empty `app/api/main.py` ASGI entry point; CLI/API now
+  reject media-kind mismatches (exit 2 / HTTP 400) and unsupported,
+  empty or extension/magic-mismatched uploads before queueing; API
+  per-job temp directory cleanup; `serve` without the api extra exits
+  2 with the install command instead of a traceback; dashboard upload
+  filename sanitisation, handled analysis/benchmark errors, heatmap
+  display, unreachable "Reports" branch removed; stale "no benchmark
+  run" notes in API/dashboard corrected to the documented limited
+  subsampled-audio scope.
+- Tests: 80 passed under pytest with api+dashboard extras
+  (`tests/test_demo_package.py` adds 8 regression tests); 74 ran /
+  5 skipped under system-python unittest (optional stacks absent);
+  ruff and bandit clean. Version remains 1.1.0. Not pushed.
+
+## Image benchmark 2026-12-29 (CIFAKE, CPU, not face deepfake)
+- PASS: legal open image benchmark executed without GPU/account/card
+  (CIFAKE via ungated HF mirror, MIT-stated; range-fetch subset
+  7,000 images, seed-42 own split from train pool). Forensic/frequency
+  logistic regression test ROC-AUC 0.955 [0.947, 0.963], EER 0.109,
+  balanced acc. 0.892; shipped heuristic AUC 0.657, balanced acc.
+  0.502 at its 0.5 threshold. Robustness measured (blur/downscale
+  collapse to AUC 0.69/0.66). Checkpoint saved but NOT integrated
+  into the shipped detector. See docs/competition/BENCHMARK_RESULTS.md
+  and benchmarks/image_results.json.
+- NOT RUN: face-deepfake image/video benchmark - no legally clear,
+  account-free dataset was feasible (agreement/account-gated or
+  licence-unclear sources documented in the benchmark doc). CIFAKE
+  numbers must not be presented as face-deepfake accuracy.

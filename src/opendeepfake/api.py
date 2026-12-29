@@ -15,7 +15,7 @@ from pathlib import Path
 from .common import VERSION, new_id
 from .service import analyze
 from .registry import list_models, get_model
-from .security import sanitize_filename, ValidationError, MAX_BYTES
+from .security import sanitize_filename, media_type_for, ValidationError, MAX_BYTES
 from .jobs import JobStore, owner_id
 
 _store=None; _sem=None; _rate=defaultdict(deque); _rate_lock=threading.Lock()
@@ -49,6 +49,8 @@ def _run_job(job_id,path):
             store().update(job_id,"failed",error=type(e).__name__)
         finally:
             Path(path).unlink(missing_ok=True)
+            try: Path(path).parent.rmdir()
+            except OSError: pass
 
 def submit(filename,data:bytes,api_key=None):
     if len(data)>MAX_BYTES: raise ValidationError("file too large")
@@ -59,7 +61,10 @@ def submit(filename,data:bytes,api_key=None):
     try:
         store().create(job_id,owner_id(api_key))
     except Exception:
-        tmp.unlink(missing_ok=True); raise
+        tmp.unlink(missing_ok=True)
+        try: tmp.parent.rmdir()
+        except OSError: pass
+        raise
     threading.Thread(target=_run_job,args=(job_id,str(tmp)),daemon=True).start()
     return job_id
 
@@ -126,9 +131,10 @@ try:
     @app.get("/api/v1/benchmarks")
     def _benchmarks(x_api_key:str|None=Header(default=None)):
         _auth(x_api_key)
-        return {"benchmarks":[],"note":"No licensed-dataset benchmark has been run; "
-                "synthetic fusion fixture metrics are in checkpoints/fusion_synthetic.json "
-                "and are not detection accuracy."}
+        return {"benchmarks":[],"note":"Benchmark scope is limited to the subsampled "
+                "audio evaluation documented in docs/competition/BENCHMARK_RESULTS.md; "
+                "no image/video or full official-eval accuracy is claimed. Synthetic "
+                "fusion fixture metrics are not detection accuracy."}
 
     @app.post("/api/v1/evaluate")
     def _evaluate(req:EvaluateRequest,x_api_key:str|None=Header(default=None)):
@@ -150,8 +156,15 @@ try:
             total+=len(chunk)
             if total>MAX_BYTES: raise HTTPException(413,"file too large")
             chunks.append(chunk)
+        data=b"".join(chunks)
+        detected=media_type_for(file.filename or "",data)
+        if detected is None:
+            raise HTTPException(400,"unsupported, empty or extension/magic-mismatched file")
+        if kind!="media" and detected!=kind:
+            raise HTTPException(400,f"expected {kind} file, got {detected}; "
+                                f"use /api/v1/analyze/{detected} or /api/v1/analyze")
         try:
-            job_id=submit(file.filename or "upload.bin",b"".join(chunks),api_key=x_api_key)
+            job_id=submit(file.filename or "upload.bin",data,api_key=x_api_key)
         except ValidationError as e: raise HTTPException(400,str(e))
         except RuntimeError: raise HTTPException(503,"job queue full; retry later")
         return {"job_id":job_id,"status":"queued","kind":kind}

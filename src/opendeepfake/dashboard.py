@@ -21,7 +21,8 @@ def main():
         st.write("Available models (honest status):")
         st.dataframe([{k:m.get(k) for k in ("name","modality","status","evidence_kind")}
                       for m in list_models()])
-        st.info("No licensed-dataset benchmark has been run; no accuracy is claimed.")
+        st.info("Benchmark scope is limited to the subsampled audio evaluation in "
+                "docs/competition/BENCHMARK_RESULTS.md; no image/video accuracy is claimed.")
     elif page=="Model Registry":
         for m in list_models():
             with st.expander(f"{m['name']} - {m['status']}"): st.json(m)
@@ -37,19 +38,15 @@ def main():
                  "Results describe your supplied scores only.")
         up=st.file_uploader("Scores JSON",type=["json"])
         if up:
-            data=json.loads(up.getvalue())
-            from .evaluation import metrics, bootstrap_ci
-            result=metrics(data["scores"],data["labels"])
-            result["roc_auc_ci"]=bootstrap_ci(data["scores"],data["labels"])
-            st.json(result)
-    elif page=="Reports":
-        st.write("Reports persist in the API job store (SQLite). Use the REST API "
-                 "or `opendeepfake report export ANALYSIS_ID`.")
-        try:
-            from .jobs import JobStore
-            st.dataframe(JobStore().list(limit=50))
-        except Exception as e:
-            st.warning(f"Job store unavailable: {type(e).__name__}")
+            try:
+                data=json.loads(up.getvalue())
+                from .evaluation import metrics, bootstrap_ci
+                result=metrics(data["scores"],data["labels"])
+                result["roc_auc_ci"]=bootstrap_ci(data["scores"],data["labels"])
+                st.json(result)
+            except Exception as e:
+                st.error(f"Could not compute metrics: {type(e).__name__}: {e}. "
+                         "Expected JSON {\"scores\":[...], \"labels\":[...]}.")
     elif page in ("Hardware and Resource Monitoring","System Health","Configuration"):
         from .hardware import discover
         from .providers import provider_status
@@ -62,7 +59,8 @@ def main():
         from .jobs import JobStore
         try: st.dataframe(JobStore().list(limit=50))
         except Exception as e: st.warning(f"Job store unavailable: {type(e).__name__}")
-        st.info("Batch runs use the same service via CLI competition/analyze; no mock results.")
+        st.info("Reports persist in the API job store (SQLite). Batch runs use the same "
+                "service via CLI competition/analyze; no mock results.")
     else:
         kinds={"Image Analysis":["jpg","jpeg","png","webp"],
                "Multimodal Analysis":["jpg","jpeg","png","webp","mp4","mov","mkv","webm","wav","mp3","flac","m4a","ogg"],
@@ -71,16 +69,27 @@ def main():
                "Audio-Visual Analysis":["mp4","mov","mkv","webm"]}
         up=st.file_uploader("Media file",type=kinds[page])
         if up and st.button("Analyze"):
+            from .security import sanitize_filename, ValidationError
             with tempfile.TemporaryDirectory() as td:
-                p=Path(td)/up.name; p.write_bytes(up.getvalue())
-                with st.spinner("Analyzing locally..."):
-                    report=analyze(p,heatmap_dir=td)
+                try:
+                    p=Path(td)/sanitize_filename(up.name)
+                except ValidationError as e:
+                    st.error(f"Invalid filename: {e}"); return
+                p.write_bytes(up.getvalue())
+                try:
+                    with st.spinner("Analyzing locally..."):
+                        report=analyze(p,heatmap_dir=td)
+                except Exception as e:
+                    st.error(f"Analysis failed: {type(e).__name__}: {e}"); return
                 d=report.to_dict()
                 st.subheader(d["overall_assessment"]); st.json(d["fusion"])
                 for name,m in d["modules"].items():
                     st.write(f"**{name}** score={m['score']} confidence={m['confidence']} "
                              f"evidence={m.get('evidence_kind')}")
                     st.json(m["evidence"])
+                heatmap=Path(td)/"heatmap.png"
+                if heatmap.is_file():
+                    st.write("**Suspicious-region heatmap**"); st.image(str(heatmap))
                 st.write("**Provenance**"); st.json(d["provenance"])
                 st.download_button("Download JSON report",report.to_json(),"report.json")
                 pdf=Path(td)/"report.pdf"; write_pdf(d,pdf)

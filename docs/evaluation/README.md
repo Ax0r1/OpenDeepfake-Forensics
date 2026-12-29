@@ -5,4 +5,4 @@ CIs. Protocol: in-dataset, cross-dataset, cross-manipulation, compression/
 resolution/noise robustness, unseen-identity and OOD splits. Every report
 must state dataset+version, split, samples, class balance, architecture,
 checkpoint hash, preprocessing, hardware, software and limitations.
-No results are published in this release.
+Published results (subsampled, narrow scope): ASVspoof 2019 LA audio and CIFAKE image benchmarks in docs/competition/BENCHMARK_RESULTS.md. No face-deepfake/video results are claimed.
