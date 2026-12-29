@@ -120,7 +120,8 @@ class ArchitectureAdapter:
         import torch
         try:
             with torch.no_grad():
-                out=self._model(torch.as_tensor(array,dtype=torch.float32))
+                dev=next(self._model.parameters(),torch.empty(0)).device if hasattr(self._model,"parameters") else self.device
+                out=self._model(torch.as_tensor(array,dtype=torch.float32).to(dev))
         except RuntimeError as e:
             if "out of memory" in str(e).lower():
                 if torch.cuda.is_available(): torch.cuda.empty_cache()

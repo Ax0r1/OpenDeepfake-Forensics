@@ -43,6 +43,13 @@ def analyze(path, fps=1.0, heatmap_dir=None) -> Report:
     except Exception as e:
         trained["error"]=type(e).__name__
     fusion = fuse(modules)
+    from .ood import analyze_ood, open_set_decision
+    ood = analyze_ood(modules, image_path=path if media == "image" else None)
+    fusion["ood"] = ood
+    fusion["open_set_decision"] = open_set_decision(fusion.get("score"), ood)
+    if fusion["open_set_decision"] == "UNFAMILIAR_OOD_INCONCLUSIVE":
+        fusion["assessment"] = "INCONCLUSIVE"
+        fusion["uncertainty"] = max(fusion.get("uncertainty", 0.0), 0.75)
     provenance = analyze_provenance(path)
     limitations = []
     for m in modules.values():

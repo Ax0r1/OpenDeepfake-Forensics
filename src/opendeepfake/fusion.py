@@ -95,7 +95,10 @@ def fuse(modules: dict) -> dict:
         z=model["bias"]+sum(wi*fi for wi,fi in zip(model["weights"],feats))
         learned=sigmoid(z)
         calibrated=_apply_calibration(learned,model.get("calibration"))
-        score=clamp(0.5*weighted+0.5*calibrated)
+        # Calibration applies to the FINAL reported score: the calibrated
+        # learned output IS the final score. Weighted fusion is diagnostic
+        # only and must not be blended in after calibration.
+        score=clamp(calibrated)
     else:
         score=clamp(weighted)
     scores=[v["score"] for v in avail.values()]
@@ -121,6 +124,7 @@ def fuse(modules: dict) -> dict:
             "fusion_model":{"trained_on":model.get("trained_on"),"feature_schema_version":FEATURE_SCHEMA_VERSION,"checkpoint_valid":_ok,
                             "calibration":(model.get("calibration") or {}).get("method")},
             "calibration_status":"CALIBRATED_ON_SYNTHETIC_ONLY" if calibrated is not None else "UNCALIBRATED",
+            "final_score_is_calibrated_output": calibrated is not None,
             "note":"Diagnostic evidence score, not a real-world probability and not proof."}
 
 def calibrate(scores,labels):

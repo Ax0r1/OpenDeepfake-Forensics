@@ -15,6 +15,7 @@ class JobStore:
         self._lock=threading.Lock()
         self._init()
     def _conn(self):
+        parent=os.path.dirname(os.path.abspath(self.db_path)); os.makedirs(parent,exist_ok=True)
         c=sqlite3.connect(self.db_path,timeout=10); c.row_factory=sqlite3.Row; return c
     def _init(self):
         with self._lock,self._conn() as c:
@@ -27,7 +28,7 @@ class JobStore:
         with self._lock,self._conn() as c:
             c.execute("DELETE FROM jobs WHERE created<? AND status IN ('completed','failed','cancelled')",(cutoff,))
     def create(self,job_id,owner):
-        self.prune()
+        self._init(); self.prune()
         with self._lock,self._conn() as c:
             n=c.execute("SELECT COUNT(*) FROM jobs WHERE status IN ('queued','running')").fetchone()[0]
             if n>=self.max_pending: raise RuntimeError("job queue full; retry later")

@@ -127,11 +127,15 @@ def train_torch_classifier(model, train_loader, val_loader=None, epochs=5, lr=1e
     opt=torch.optim.AdamW([p for p in model.parameters() if p.requires_grad],lr=lr)
     sched=torch.optim.lr_scheduler.CosineAnnealingLR(opt,T_max=max(epochs,1))
     scaler=torch.amp.GradScaler("cuda",enabled=mixed_precision and dev.startswith("cuda"))
-    start=0
+    start=0; best=float("inf"); stale=0; history=[]
     if resume_from:
         st=torch.load(resume_from,map_location=dev,weights_only=False)  # nosec B614 - operator-supplied own checkpoint only
         model.load_state_dict(st["model"]); opt.load_state_dict(st["optimizer"]); start=st.get("epoch",0)
-    best=float("inf"); stale=0; history=[]
+        if st.get("scheduler"): sched.load_state_dict(st["scheduler"])
+        if st.get("scaler"):
+            try: scaler.load_state_dict(st["scaler"])
+            except Exception: pass
+        best=st.get("best_loss",float("inf"))
     for epoch in range(start,epochs):
         model.train(); opt.zero_grad(); tot=0.0; steps=0
         for i,(x,y) in enumerate(train_loader):
@@ -141,6 +145,8 @@ def train_torch_classifier(model, train_loader, val_loader=None, epochs=5, lr=1e
             scaler.scale(loss).backward(); tot+=float(loss)*grad_accum; steps+=1
             if (i+1)%grad_accum==0:
                 scaler.step(opt); scaler.update(); opt.zero_grad()
+        if steps % grad_accum:  # flush incomplete final accumulation batch
+            scaler.step(opt); scaler.update(); opt.zero_grad()
         sched.step()
         val=None
         if val_loader is not None:
@@ -155,7 +161,8 @@ def train_torch_classifier(model, train_loader, val_loader=None, epochs=5, lr=1e
             best=score; stale=0
             if checkpoint_path:
                 torch.save({"model":model.state_dict(),"optimizer":opt.state_dict(),
-                            "epoch":epoch+1,"seed":seed,"device":dev},checkpoint_path)
+                            "scheduler":sched.state_dict(),"scaler":scaler.state_dict(),
+                            "best_loss":best,"epoch":epoch+1,"seed":seed,"device":dev},checkpoint_path)
         else:
             stale+=1
             if stale>=patience: break

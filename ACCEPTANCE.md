@@ -51,3 +51,14 @@ validation explicitly distinguished; torch fine-tuning loop implemented
 NOT RUN: torch training (no torch/GPU/licensed data here), GPU/multi-GPU,
 licensed-dataset benchmarks, trained SyncNet, full C2PA crypto validation.
 No checkpoints or benchmark metrics fabricated.
+
+## Unknown-deepfake pass (v1.1.0 kept)
+- PASS: OOD/open-set diagnostic (Mahalanobis+energy, frequency features),
+  unfamiliar -> INCONCLUSIVE never authentic; calibration on final fused
+  score (weighted is diagnostic only); adapter tensor device placement;
+  training scheduler/scaler/best-loss persistence + accumulation flush;
+  LOGO/cross-dataset/unseen-manipulation/OOD/robustness framework.
+- NOT RUN: LOGO/cross-dataset on licensed data (no access), GPU/multi-GPU
+  (no GPU/torch here), trained SyncNet, full C2PA crypto validation.
+- Readiness: ready for independent external experimentation only if all
+  locally executable tests pass; no superiority claim.
