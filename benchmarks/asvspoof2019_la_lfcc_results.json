@@ -11,8 +11,8 @@
     "train_per_attack_cap": 1500,
     "eval_attacks_unseen_in_train": true,
     "full_official_eval": false,
-    "front_ends": "224-d LFCC + 439-d CQCC-like extra + 9-d DSP",
-    "fusion": "equal standardised-logit weights over lfcc_mlp+extra_mlp+extra_logreg, DSP excluded (LOAO AUC 0.642 vs 0.758-0.922 for the others); logit standardisation from leave-one-attack-out OOF on train; Platt + threshold from dev only",
+    "front_ends": "224-d LFCC + 439-d CQCC-like extra + 204-d phys + 9-d DSP (DSP weight 0)",
+    "fusion": "equal standardised weights 0.25 over lfcc_mlp+extra_mlp+phys_mlp+phys_oc_gmm (one-class bona-fide PCA64+diag-GMM2 raw score on the phys vector, standardised by LOAO OOF mean/sd; extra_logreg and DSP excluded with weight 0); component set and OC weight selected by train leave-one-attack-out + dev only (LOAO fused AUC 0.9195/EER 0.1613 vs 0.9023/0.1826 without the one-class member; dev gate passed); Platt + threshold refit on dev only",
     "calibration": "Platt on dev",
     "threshold_from": "dev EER point"
   },
@@ -51,36 +51,48 @@
       "roc_auc": 0.9305377404393368,
       "eer": 0.12979219913323703,
       "average_precision": 0.9811414662923247
+    },
+    "phys_oc_gmm": {
+      "roc_auc": 0.818,
+      "eer": 0.2419
+    },
+    "fused_lfcc_extra_phys": {
+      "roc_auc": 0.9023,
+      "eer": 0.1826
+    },
+    "fused_with_phys_oc": {
+      "roc_auc": 0.9195,
+      "eer": 0.1613
     }
   },
   "dev": {
     "fused": {
-      "accuracy": 0.99,
-      "precision": 0.99,
-      "recall_sensitivity": 0.99,
-      "specificity": 0.99,
-      "f1": 0.99,
-      "fpr": 0.01,
-      "far": 0.01,
-      "frr": 0.01,
-      "fnr": 0.01,
-      "roc_auc": 0.9997555555555555,
-      "pr_auc": 0.9997570491433817,
-      "eer": 0.01,
-      "balanced_accuracy": 0.99,
-      "mcc": 0.98,
-      "average_precision": 0.9997570491433817,
-      "tpr_at_fpr_1pct": 0.9933333333333333,
-      "brier": 0.011728134207916503,
-      "ece": 0.057442471543615314,
+      "accuracy": 0.995,
+      "precision": 0.9966555183946488,
+      "recall_sensitivity": 0.9933333333333333,
+      "specificity": 0.9966666666666667,
+      "f1": 0.9949916527545909,
+      "fpr": 0.0033333333333333335,
+      "far": 0.0033333333333333335,
+      "frr": 0.006666666666666667,
+      "fnr": 0.006666666666666667,
+      "roc_auc": 0.9998222222222222,
+      "pr_auc": 0.9998195805294503,
+      "eer": 0.0033333333333333335,
+      "balanced_accuracy": 0.995,
+      "mcc": 0.9900055000458338,
+      "average_precision": 0.9998195805294503,
+      "tpr_at_fpr_1pct": 1.0,
+      "brier": 0.013825277526303408,
+      "ece": 0.0755743452746734,
       "confusion": {
-        "tp": 297,
-        "fp": 3,
-        "tn": 297,
-        "fn": 3
+        "tp": 298,
+        "fp": 1,
+        "tn": 299,
+        "fn": 2
       },
       "samples": 600,
-      "threshold": 0.5685684927559219
+      "threshold": 0.5617117011359093
     },
     "lfcc_mlp": {
       "accuracy": 0.9766666666666667,
@@ -193,36 +205,92 @@
       },
       "samples": 600,
       "threshold": 0.5
+    },
+    "phys_mlp": {
+      "accuracy": 0.9716666666666667,
+      "precision": 0.9492063492063492,
+      "recall_sensitivity": 0.9966666666666667,
+      "specificity": 0.9466666666666667,
+      "f1": 0.9723577235772357,
+      "fpr": 0.05333333333333334,
+      "far": 0.05333333333333334,
+      "frr": 0.0033333333333333335,
+      "fnr": 0.0033333333333333335,
+      "roc_auc": 0.9988222222222222,
+      "pr_auc": 0.998884210994679,
+      "eer": 0.02,
+      "balanced_accuracy": 0.9716666666666667,
+      "mcc": 0.9445147155537184,
+      "average_precision": 0.998884210994679,
+      "tpr_at_fpr_1pct": 0.9733333333333334,
+      "brier": 0.023908100224939884,
+      "ece": 0.033451835633775406,
+      "confusion": {
+        "tp": 299,
+        "fp": 16,
+        "tn": 284,
+        "fn": 1
+      },
+      "samples": 600,
+      "threshold": 0.5
+    },
+    "phys_oc_gmm": {
+      "accuracy": 0.5,
+      "precision": 0.5,
+      "recall_sensitivity": 1.0,
+      "specificity": 0.0,
+      "f1": 0.6666666666666666,
+      "fpr": 1.0,
+      "far": 1.0,
+      "frr": 0.0,
+      "fnr": 0.0,
+      "roc_auc": 0.8272666666666667,
+      "pr_auc": 0.8220726064783038,
+      "eer": 0.23666666666666666,
+      "balanced_accuracy": 0.5,
+      "mcc": 0.0,
+      "average_precision": 0.8220726064783038,
+      "tpr_at_fpr_1pct": 0.17666666666666667,
+      "brier": 1.7540100465350728,
+      "ece": 0.0,
+      "confusion": {
+        "tp": 300,
+        "fp": 300,
+        "tn": 0,
+        "fn": 0
+      },
+      "samples": 600,
+      "threshold": 0.5
     }
   },
   "eval": {
     "fused": {
-      "accuracy": 0.8561368209255533,
-      "precision": 0.9943661971830986,
-      "recall_sensitivity": 0.7145748987854251,
+      "accuracy": 0.8953722334004024,
+      "precision": 0.9949238578680203,
+      "recall_sensitivity": 0.7935222672064778,
       "specificity": 0.996,
-      "f1": 0.8315665488810366,
+      "f1": 0.8828828828828829,
       "fpr": 0.004,
       "far": 0.004,
-      "frr": 0.2854251012145749,
-      "fnr": 0.2854251012145749,
-      "roc_auc": 0.9722145748987854,
-      "pr_auc": 0.9773785587650523,
-      "eer": 0.08097165991902834,
-      "balanced_accuracy": 0.8552874493927125,
-      "mcc": 0.7414702540573168,
-      "average_precision": 0.9773785587650523,
-      "tpr_at_fpr_1pct": 0.8157894736842105,
-      "brier": 0.08894287013954313,
-      "ece": 0.10048760561253123,
+      "frr": 0.20647773279352227,
+      "fnr": 0.20647773279352227,
+      "roc_auc": 0.9797368421052631,
+      "pr_auc": 0.9836131523672125,
+      "eer": 0.064,
+      "balanced_accuracy": 0.8947611336032388,
+      "mcc": 0.8070289675945179,
+      "average_precision": 0.9836131523672125,
+      "tpr_at_fpr_1pct": 0.8582995951417004,
+      "brier": 0.07117789209431336,
+      "ece": 0.09247506055407909,
       "confusion": {
-        "tp": 353,
+        "tp": 392,
         "fp": 2,
         "tn": 498,
-        "fn": 141
+        "fn": 102
       },
       "samples": 994,
-      "threshold": 0.5685684927559219
+      "threshold": 0.5617117011359093
     },
     "lfcc_mlp": {
       "accuracy": 0.7696177062374245,
@@ -339,8 +407,8 @@
     "fused_auc_cluster_bootstrap_ci": {
       "metric": "roc_auc",
       "groups": 67,
-      "low": 0.962806100217865,
-      "high": 0.9794630814079972
+      "low": 0.9711807833380781,
+      "high": 0.98700457194372
     },
     "per_attack": {
       "A07": {
@@ -349,6 +417,8 @@
         "lfcc_mlp_auc": 0.9997368421052631,
         "extra_mlp_auc": 1.0,
         "extra_logreg_auc": 1.0,
+        "phys_mlp_auc": 1.0,
+        "phys_oc_gmm_auc": 0.941,
         "dsp_logreg_auc": 0.9960526315789474
       },
       "A08": {
@@ -357,6 +427,8 @@
         "lfcc_mlp_auc": 0.9990526315789474,
         "extra_mlp_auc": 1.0,
         "extra_logreg_auc": 0.9997368421052631,
+        "phys_mlp_auc": 1.0,
+        "phys_oc_gmm_auc": 0.9841578947368421,
         "dsp_logreg_auc": 0.9995263157894737
       },
       "A09": {
@@ -365,88 +437,166 @@
         "lfcc_mlp_auc": 0.9991578947368421,
         "extra_mlp_auc": 1.0,
         "extra_logreg_auc": 1.0,
+        "phys_mlp_auc": 1.0,
+        "phys_oc_gmm_auc": 0.9942631578947368,
         "dsp_logreg_auc": 0.9559473684210527
       },
       "A10": {
         "spoof_n": 38,
-        "fused_auc": 0.9794736842105263,
+        "fused_auc": 0.9977368421052631,
         "lfcc_mlp_auc": 0.6866315789473684,
         "extra_mlp_auc": 0.996421052631579,
         "extra_logreg_auc": 0.9696315789473684,
+        "phys_mlp_auc": 1.0,
+        "phys_oc_gmm_auc": 0.9364736842105263,
         "dsp_logreg_auc": 0.9532105263157895
       },
       "A11": {
         "spoof_n": 38,
-        "fused_auc": 0.9978947368421053,
+        "fused_auc": 0.9997894736842106,
         "lfcc_mlp_auc": 0.9728947368421053,
         "extra_mlp_auc": 0.998578947368421,
         "extra_logreg_auc": 0.993,
+        "phys_mlp_auc": 0.9996315789473684,
+        "phys_oc_gmm_auc": 0.9625789473684211,
         "dsp_logreg_auc": 0.9535263157894737
       },
       "A12": {
         "spoof_n": 38,
-        "fused_auc": 0.9961578947368421,
+        "fused_auc": 0.998578947368421,
         "lfcc_mlp_auc": 0.4922105263157895,
         "extra_mlp_auc": 0.9998947368421053,
         "extra_logreg_auc": 0.9980526315789474,
+        "phys_mlp_auc": 0.9993157894736842,
+        "phys_oc_gmm_auc": 0.9288421052631579,
         "dsp_logreg_auc": 0.7894210526315789
       },
       "A13": {
         "spoof_n": 38,
-        "fused_auc": 0.9888421052631579,
+        "fused_auc": 0.9994736842105263,
         "lfcc_mlp_auc": 0.6035789473684211,
         "extra_mlp_auc": 0.9989473684210526,
         "extra_logreg_auc": 0.993421052631579,
+        "phys_mlp_auc": 1.0,
+        "phys_oc_gmm_auc": 0.9791052631578947,
         "dsp_logreg_auc": 0.9823157894736843
       },
       "A14": {
         "spoof_n": 38,
-        "fused_auc": 0.9910526315789474,
+        "fused_auc": 0.9972105263157894,
         "lfcc_mlp_auc": 0.9596315789473684,
         "extra_mlp_auc": 0.9887894736842106,
         "extra_logreg_auc": 0.9783157894736842,
+        "phys_mlp_auc": 0.9948947368421053,
+        "phys_oc_gmm_auc": 0.8873684210526316,
         "dsp_logreg_auc": 0.966842105263158
       },
       "A15": {
         "spoof_n": 38,
-        "fused_auc": 0.9847894736842105,
+        "fused_auc": 0.995,
         "lfcc_mlp_auc": 0.8606315789473684,
         "extra_mlp_auc": 0.9885263157894737,
         "extra_logreg_auc": 0.9766842105263158,
+        "phys_mlp_auc": 0.9959473684210526,
+        "phys_oc_gmm_auc": 0.8595263157894737,
         "dsp_logreg_auc": 0.9856842105263158
       },
       "A16": {
         "spoof_n": 38,
-        "fused_auc": 0.9998947368421053,
+        "fused_auc": 0.9996842105263158,
         "lfcc_mlp_auc": 0.9999473684210526,
         "extra_mlp_auc": 0.9997894736842106,
         "extra_logreg_auc": 0.9991578947368421,
+        "phys_mlp_auc": 0.9942631578947368,
+        "phys_oc_gmm_auc": 0.7202631578947368,
         "dsp_logreg_auc": 0.9124736842105263
       },
       "A17": {
         "spoof_n": 38,
-        "fused_auc": 0.8493157894736842,
+        "fused_auc": 0.868421052631579,
         "lfcc_mlp_auc": 0.7563157894736842,
-        "extra_mlp_auc": 0.860578947368421,
+        "extra_mlp_auc": 0.8606315789473684,
         "extra_logreg_auc": 0.8054210526315789,
+        "phys_mlp_auc": 0.7538947368421053,
+        "phys_oc_gmm_auc": 0.7540526315789474,
         "dsp_logreg_auc": 0.5250526315789473
       },
       "A18": {
         "spoof_n": 38,
-        "fused_auc": 0.8514736842105263,
-        "lfcc_mlp_auc": 0.6833157894736842,
+        "fused_auc": 0.8815263157894737,
+        "lfcc_mlp_auc": 0.6833684210526316,
         "extra_mlp_auc": 0.8818947368421053,
         "extra_logreg_auc": 0.8326842105263158,
+        "phys_mlp_auc": 0.6964736842105264,
+        "phys_oc_gmm_auc": 0.7947368421052632,
         "dsp_logreg_auc": 0.2861578947368421
       },
       "A19": {
         "spoof_n": 38,
-        "fused_auc": 0.9998947368421053,
+        "fused_auc": 0.9991578947368421,
         "lfcc_mlp_auc": 0.9996315789473684,
         "extra_mlp_auc": 0.998,
         "extra_logreg_auc": 0.9902631578947368,
+        "phys_mlp_auc": 0.9842105263157894,
+        "phys_oc_gmm_auc": 0.7075789473684211,
         "dsp_logreg_auc": 0.5053157894736842
       }
+    },
+    "phys_mlp": {
+      "accuracy": 0.9084507042253521,
+      "precision": 0.9610983981693364,
+      "recall_sensitivity": 0.8502024291497976,
+      "specificity": 0.966,
+      "f1": 0.9022556390977443,
+      "fpr": 0.034,
+      "far": 0.034,
+      "frr": 0.14979757085020243,
+      "fnr": 0.14979757085020243,
+      "roc_auc": 0.9552793522267207,
+      "pr_auc": 0.9670582324046133,
+      "eer": 0.102,
+      "balanced_accuracy": 0.9081012145748988,
+      "mcc": 0.8222010811665181,
+      "average_precision": 0.9670582324046133,
+      "tpr_at_fpr_1pct": 0.8117408906882592,
+      "brier": 0.07653189615487602,
+      "ece": 0.06179920814971022,
+      "confusion": {
+        "tp": 420,
+        "fp": 17,
+        "tn": 483,
+        "fn": 74
+      },
+      "samples": 994,
+      "threshold": 0.5
+    },
+    "phys_oc_gmm": {
+      "accuracy": 0.4969818913480885,
+      "precision": 0.4969818913480885,
+      "recall_sensitivity": 1.0,
+      "specificity": 0.0,
+      "f1": 0.6639784946236559,
+      "fpr": 1.0,
+      "far": 1.0,
+      "frr": 0.0,
+      "fnr": 0.0,
+      "roc_auc": 0.8807651821862348,
+      "pr_auc": 0.8814569735509693,
+      "eer": 0.184,
+      "balanced_accuracy": 0.5,
+      "mcc": 0.0,
+      "average_precision": 0.8814569735509693,
+      "tpr_at_fpr_1pct": 0.25303643724696356,
+      "brier": 1.7789857563829594,
+      "ece": 0.0,
+      "confusion": {
+        "tp": 494,
+        "fp": 500,
+        "tn": 0,
+        "fn": 0
+      },
+      "samples": 994,
+      "threshold": 0.5
     }
   },
   "runtime_s": 865.6,
@@ -523,5 +673,42 @@
       ],
       "component_disagreement_rejection": "rejecting the most-disagreed samples (cut from dev): 28.8% inconclusive -> decided error 0.057; 37.7% -> 0.037; 48.1% -> 0.023; 55.4% -> 0.016 (vs 0.144 decided error at dev threshold with no rejection)"
     }
+  },
+  "oneclass_2026_12_30": {
+    "note": "One-class bona-fide member (phys PCA64 + diagonal GMM k=2) selected from 161 candidates by train LOAO + dev gate only; eval scored once for reporting, then re-scored through the integrated predict path as an integration check (no selection on eval). Headline EER 0.0644 uses the experiment nearest-DET-point EER code (base 0.0724 on the same code); the fused.eer field above (0.064) is the repo interpolated-DET EER on identical scores.",
+    "base_eval": {
+      "roc_auc": 0.9756,
+      "eer": 0.0724
+    },
+    "fused_eval": {
+      "roc_auc": 0.9797,
+      "eer": 0.0644,
+      "average_precision": 0.9836131523672125
+    },
+    "phys_oc_alone_eval": {
+      "roc_auc": 0.8808,
+      "eer": 0.1841
+    },
+    "weakest_attacks_eval_auc": {
+      "A17": 0.868421052631579,
+      "A18": 0.8815263157894737,
+      "A17_base": 0.8503,
+      "A18_base": 0.8421
+    },
+    "loao": {
+      "base_auc": 0.9023,
+      "base_eer": 0.1826,
+      "fused_auc": 0.9195,
+      "fused_eer": 0.1613,
+      "oc_alone_auc": 0.818,
+      "oc_alone_eer": 0.2419,
+      "candidates": 161
+    },
+    "dev": {
+      "fused_auc": 0.9998,
+      "fused_eer": 0.0033,
+      "oc_alone_auc": 0.8273
+    },
+    "caveats": "161 candidates selected on one LOAO estimate (multiple-comparison inflation); per-attack eval n=38 spoof; full official eval and cross-dataset behaviour NOT RUN; EER 6.4% on the seed-42 subsample is not 98% separation."
   }
 }

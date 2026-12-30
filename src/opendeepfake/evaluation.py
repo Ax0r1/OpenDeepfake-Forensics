@@ -55,7 +55,10 @@ def eer(scores, labels):
     Returns the error rate, never a threshold (see eer_with_threshold)."""
     if len(set(labels))<2: return None
     pts=det_curve(scores,labels)
-    pts=[{"threshold":-1e-9,"fpr":1.0,"fnr":0.0}]+pts+[{"threshold":1.0+1e-9,"fpr":0.0,"fnr":1.0}]
+    # Sentinels just outside the observed score range (scores are not
+    # always probabilities: e.g. the raw one-class audio score is > 1).
+    lo, hi = min(scores), max(scores)
+    pts=[{"threshold":lo-1e-9,"fpr":1.0,"fnr":0.0}]+pts+[{"threshold":hi+1e-9,"fpr":0.0,"fnr":1.0}]
     pts=sorted(pts,key=lambda d:d["threshold"])
     for a,b in zip(pts,pts[1:]):
         da=a["fpr"]-a["fnr"]; db=b["fpr"]-b["fnr"]

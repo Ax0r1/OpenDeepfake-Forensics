@@ -13,12 +13,18 @@ Front ends (both utterance-pooled, CPU/NumPy only):
   of the unseen-attack generalisation (see benchmark doc ablation).
 
 Classifiers (trained in ``scripts/train_audio_lfcc.py`` on ASVspoof
-2019 LA, ODC-By 1.0): MLP ensembles on each front end, a logistic
-regression on the extra vector, and the 9-feature DSP logistic
-regression. Component logits are standardised and combined with
-leave-one-attack-out stacking weights (held attack + held bonafide
-speakers on the train partition), then Platt-calibrated with an EER
-threshold from the official dev partition only.
+2019 LA, ODC-By 1.0): MLP ensembles on the LFCC, extra and phys
+front ends, plus a one-class bona-fide member on the phys vector
+(bona-fide-only scaler + PCA-64 + diagonal GMM with k=2; its raw
+negative mean log-likelihood per dimension is higher for spoof-like
+audio and is standardised like the other components, not treated as
+a logit). The extra-vector logistic regression and the 9-feature DSP
+logistic regression remain in the checkpoint with zero fusion
+weight. The four kept components are combined with equal
+standardised weights selected by train leave-one-attack-out + dev
+only, then Platt-calibrated with an EER threshold from the official
+dev partition only. Legacy checkpoints without ``phys_oc`` keep
+working with their original component set and weights.
 
 This is a genuinely trained classifier, but a small one: it is not
 AASIST/RawNet2/wav2vec, was trained on English TTS/VC spoofing data,
@@ -414,6 +420,22 @@ def load_checkpoint(path=None):
             return None
         if ck.get("phys") and ck.get("phys_dim") != PHYS_DIM:
             return None
+        oc = ck.get("phys_oc")
+        if oc is not None:
+            if (not isinstance(oc, dict)
+                    or oc.get("pca_dim") != 64
+                    or oc.get("phys_dim") != PHYS_DIM
+                    or list(oc.get("components_shape") or []) != [64, PHYS_DIM]
+                    or len(oc.get("mu") or []) != PHYS_DIM
+                    or len(oc.get("sd") or []) != PHYS_DIM
+                    or len(oc.get("center") or []) != PHYS_DIM
+                    or len(oc.get("gmm_means") or []) != 2
+                    or len(oc.get("gmm_vars") or []) != 2
+                    or len(oc.get("gmm_weights") or []) != 2
+                    or any(len(r) != 64 for r in oc.get("gmm_means") or [])
+                    or any(len(r) != 64 for r in oc.get("gmm_vars") or [])
+                    or not oc.get("components_b64_f16")):
+                return None
         _cache.clear()
         _cache[key] = ck
     return _cache[key]
@@ -437,6 +459,35 @@ def _member_scores(members, x):
         h = np.maximum(0, x @ W1 + np.array(mem["b1"]))
         scores.append(_sigmoid(float(h @ W2.ravel() + mem["b2"][0])))
     return scores
+
+
+def _phys_oc_score(ck, phys):
+    """Raw one-class score for one 204-d phys vector (higher = spoof-like).
+
+    Bona-fide-only scaler + PCA-64 projection, then the negative mean
+    log-likelihood per dimension under a diagonal GMM (k=2) fitted on
+    bona-fide train embeddings only. This is a raw score, not a logit;
+    ``predict`` standardises it through the fusion ``logit_mu`` /
+    ``logit_sd`` entries for ``phys_oc_gmm`` (LOAO OOF statistics).
+    """
+    import numpy as np
+    oc = ck["phys_oc"]
+    z = np.clip((np.asarray(phys, dtype=np.float64) - np.array(oc["mu"]))
+                / np.array(oc["sd"]), -6, 6)
+    z = z - np.array(oc["center"])
+    components = _decode_b64_f16(oc["components_b64_f16"],
+                                 oc["components_shape"])
+    emb = components @ z                      # 64-d PCA embedding
+    means = np.array(oc["gmm_means"], dtype=np.float64)   # 2 x 64
+    variances = np.array(oc["gmm_vars"], dtype=np.float64)
+    weights = np.array(oc["gmm_weights"], dtype=np.float64)
+    diff = emb[None, :] - means
+    log_comp = (np.log(weights + 1e-12)
+                - 0.5 * (np.log(2 * np.pi * variances).sum(axis=1)
+                         + (diff ** 2 / variances).sum(axis=1)))
+    mx = float(log_comp.max())
+    loglik = mx + math.log(float(np.exp(log_comp - mx).sum()))
+    return float(-loglik / emb.shape[0])
 
 
 def predict(ck, pooled, dsp_features=None, extra=None, phys=None):
@@ -468,6 +519,7 @@ def predict(ck, pooled, dsp_features=None, extra=None, phys=None):
                                    + e["logreg"]["b"])
             components["extra_logreg"] = extra_logreg_z
     phys_mlp = None
+    phys_oc_score = None
     if phys is not None and ck.get("phys"):
         ph = ck["phys"]
         xp = np.clip((np.asarray(phys, dtype=np.float64) - np.array(ph["mu"]))
@@ -475,6 +527,11 @@ def predict(ck, pooled, dsp_features=None, extra=None, phys=None):
         pscores = _member_scores(ph["members"], xp)
         phys_mlp = float(np.mean(pscores))
         components["phys_mlp"] = _logit(phys_mlp)
+    if phys is not None and ck.get("phys_oc"):
+        # Raw one-class score (not a logit); the fusion loop below
+        # standardises it via logit_mu/logit_sd like every component.
+        phys_oc_score = _phys_oc_score(ck, phys)
+        components["phys_oc_gmm"] = phys_oc_score
     dsp_z = None
     if dsp_features is not None and ck.get("dsp"):
         d = ck["dsp"]
@@ -501,6 +558,7 @@ def predict(ck, pooled, dsp_features=None, extra=None, phys=None):
             "extra_mlp_score": extra_mlp,
             "extra_member_score_std": extra_std,
             "phys_mlp_score": phys_mlp,
+            "phys_oc_score": phys_oc_score,
             "extra_logreg_score": (_sigmoid(extra_logreg_z)
                                    if extra_logreg_z is not None else None),
             "dsp_logreg_score": _sigmoid(dsp_z) if dsp_z is not None else None,

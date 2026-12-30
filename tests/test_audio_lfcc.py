@@ -1,4 +1,4 @@
-import math, sys, tempfile, unittest, wave
+import copy, json, math, sys, tempfile, unittest, wave
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
@@ -102,6 +102,47 @@ class TestLfcc(unittest.TestCase):
         self.assertLessEqual(legacy["score"], 1.0)
         self.assertIsNone(legacy["extra_mlp_score"])
 
+    def test_phys_oc_component_and_legacy_checkpoint(self):
+        ck = load_checkpoint()
+        self.assertIn("phys_oc", ck)
+        self.assertEqual(ck["phys_oc"]["pca_dim"], 64)
+        self.assertEqual(ck["phys_oc"]["phys_dim"], PHYS_DIM)
+        weights = ck["fusion"]["weights"]
+        for name in ("lfcc_mlp", "extra_mlp", "phys_mlp", "phys_oc_gmm"):
+            self.assertEqual(weights[name], 0.25)
+            self.assertIn(name, ck["fusion"]["logit_mu"])
+            self.assertGreater(ck["fusion"]["logit_sd"][name], 0)
+        rng = np.random.default_rng(4)
+        out = predict(ck, rng.normal(0, 1, FEATURE_DIM),
+                      extra=rng.normal(0, 1, EXTRA_DIM),
+                      phys=rng.normal(0, 1, PHYS_DIM))
+        self.assertIsNotNone(out["phys_oc_score"])
+        self.assertTrue(math.isfinite(out["phys_oc_score"]))
+        self.assertIn("phys_oc_gmm", out["component_logits"])
+        self.assertEqual(out["component_logits"]["phys_oc_gmm"],
+                         out["phys_oc_score"])  # raw score, not a logit
+        # Legacy checkpoint without phys_oc (old equal-thirds weights)
+        # keeps working and simply has no one-class component.
+        legacy = copy.deepcopy(ck)
+        del legacy["phys_oc"]
+        legacy["fusion"]["weights"] = {"lfcc_mlp": 1 / 3, "extra_mlp": 1 / 3,
+                                       "phys_mlp": 1 / 3, "extra_logreg": 0.0,
+                                       "dsp_logreg": 0.0}
+        out = predict(legacy, rng.normal(0, 1, FEATURE_DIM),
+                      extra=rng.normal(0, 1, EXTRA_DIM),
+                      phys=rng.normal(0, 1, PHYS_DIM))
+        self.assertIsNone(out["phys_oc_score"])
+        self.assertNotIn("phys_oc_gmm", out["component_logits"])
+        self.assertGreaterEqual(out["score"], 0.0)
+        self.assertLessEqual(out["score"], 1.0)
+        # A malformed phys_oc block is rejected, never silently used.
+        bad = copy.deepcopy(ck)
+        bad["phys_oc"]["pca_dim"] = 32
+        with tempfile.TemporaryDirectory() as td:
+            bp = Path(td) / "bad.json"
+            bp.write_text(json.dumps(bad))
+            self.assertIsNone(load_checkpoint(bp))
+
     def test_analyze_audio_uses_trained_model(self):
         with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "a.wav"
@@ -110,6 +151,7 @@ class TestLfcc(unittest.TestCase):
             self.assertTrue(r.available)
             self.assertEqual(r.evidence_kind, "trained_model")
             self.assertIn("trained_model", r.evidence)
+            self.assertIn("phys_oc_score", r.evidence["trained_model"])
             self.assertGreaterEqual(r.score, 0.0)
             self.assertLessEqual(r.score, 1.0)
 

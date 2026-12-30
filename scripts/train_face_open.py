@@ -46,6 +46,14 @@ only; eval scored once at the end):
   (FRLL real vs morphs; FairFace/FFHQ-CC real vs Syn-Vis) and per
   stratum/algorithm.
 
+Optional SBI augmentation (``--sbi-per-real N``, default 0 = OFF):
+self-blended pseudo-fakes (opendeepfake.sbi) generated only from
+train-split gate-passing real faces, N per real, family weight
+SBI_WEIGHT. The 2026-12-30 experiment did not pass its predeclared
+keep rule, so the shipped checkpoint was trained without it; see
+docs/competition/FACE_EXPERIMENT_LOG.md. Enabling it changes the
+checkpoint training_data/licence strings accordingly.
+
 Outputs: checkpoints/face_open_ensemble.json and
 benchmarks/face_open_results.json. Feature extraction is cached in
 data/face_open/.face_cache.npz (delete to re-extract).
@@ -71,6 +79,7 @@ DEV_IDS = ['005', '018', '021', '022', '029', '031', '041', '068', '101',
 EVAL_IDS = ['004', '008', '012', '024', '033', '036', '037', '045', '061',
             '092', '096', '103', '104', '108', '125', '128', '141', '142']
 OWN_WEIGHT = 0.5
+SBI_WEIGHT = 0.5  # opt-in SBI family multiplier (mirrors OWN_WEIGHT)
 
 
 def stratum(r):
@@ -226,7 +235,8 @@ def _work(job):
     import numpy as np
     from opendeepfake.face_forensics import (_canonical_crop, face_features,
                                             load_rgb, localise_face)
-    kind, idx = job
+    kind, idx = job[0], job[1]
+    sbi_k = job[2] if len(job) > 2 else 0
     r = _ROWS[idx]
     try:
         rgb = load_rgb(DATA / r['path'])
@@ -253,6 +263,20 @@ def _work(job):
                                   (256 - im.height) // 2))
                 rgb = _jpeg(np.asarray(canvas).astype(float), 90)
             meta['stratum'] = r['stratum'] + '_' + kind
+        elif kind == 'sbi':
+            # Opt-in only; jobs are built exclusively from train-split
+            # gate-passing real faces (see extract()).
+            from opendeepfake.sbi import self_blend
+            if r['split'] != 'train' or int(r['label']) != 0:
+                return None
+            loc = localise_face(rgb)
+            if loc is None:
+                return None
+            rng = _rng_for(f'sbi{sbi_k}' + r['path'])
+            rgb, _alpha, _params = self_blend(rgb, loc['box'], rng)
+            meta['stratum'] = 'sbi_' + r['stratum']
+            meta['label'] = 1
+            meta['sbi_index'] = int(sbi_k)
         elif kind == 'own':
             types = ['splice_blend', 'jpeg_mismatch', 'blur_sharpen',
                      'colour_shift', 'local_reencode']
@@ -293,7 +317,7 @@ def _work(job):
         return ('ERROR', kind, r['path'], type(e).__name__, str(e)[:200])
 
 
-def extract(rows, workers=2):
+def extract(rows, workers=2, sbi_per_real=0):
     global _ROWS
     _ROWS = rows
     cache = DATA / '.face_cache.npz'
@@ -304,6 +328,8 @@ def extract(rows, workers=2):
         X0 = np.load(cache)['X']
         meta0 = json.loads(meta_cache.read_text())
         if any(m['kind'] == 'aug3' for m in meta0):
+            if sbi_per_real > 0:
+                return _extract_sbi(rows, X0, meta0, workers, sbi_per_real)
             return X0.astype(float), meta0
         print('cache upgrade: extracting aug2/img256/aug3 families', flush=True)
         jobs = []
@@ -348,6 +374,58 @@ def extract(rows, workers=2):
         metas = meta0 + metas
     np.savez_compressed(cache, X=X)
     meta_cache.write_text(json.dumps(metas))
+    if sbi_per_real > 0:
+        return _extract_sbi(rows, X, metas, workers, sbi_per_real)
+    return X.astype(float), metas
+
+
+def _extract_sbi(rows, X0, meta0, workers, sbi_per_real):
+    """Append missing SBI rows to the feature cache.
+
+    Source pool: gate-passing base real faces in the TRAIN split only
+    (identity/group splits preserved; no dev/eval/sample source).
+    Existing cached SBI rows are reused; only missing (path, k) pairs
+    are extracted. Cached SBI rows are ignored by training unless
+    --sbi-per-real is given, so a default run is unaffected.
+    """
+    import numpy as np
+    global _ROWS
+    _ROWS = rows
+    have = {(m['path'], int(m.get('sbi_index', 0)))
+            for m in meta0 if m['kind'] == 'sbi'}
+    row_idx = {}
+    for i, r in enumerate(rows):
+        row_idx.setdefault(r['path'], i)
+    jobs = []
+    for m in meta0:
+        if (m['kind'] == 'base' and m['split'] == 'train'
+                and int(m['label']) == 0 and gate(m)
+                and m['path'] in row_idx):
+            for k in range(sbi_per_real):
+                if (m['path'], k) not in have:
+                    jobs.append(('sbi', row_idx[m['path']], k))
+    if not jobs:
+        return X0.astype(float), meta0
+    print(f'extracting {len(jobs)} SBI feature vectors '
+          f'({sbi_per_real} per train real)...', flush=True)
+    vecs, metas, errors = [], [], []
+    with Pool(workers) as pool:
+        for res in pool.imap(_work, jobs, chunksize=8):
+            if res is None:
+                continue
+            if isinstance(res[0], str):
+                errors.append(res)
+                continue
+            vecs.append(res[0])
+            metas.append(res[1])
+    if errors:
+        print('SBI extraction errors:', errors[:5])
+    if not vecs:
+        return X0.astype(float), meta0
+    X = np.vstack([X0, np.stack(vecs)])
+    metas = meta0 + metas
+    np.savez_compressed(DATA / '.face_cache.npz', X=X)
+    (DATA / '.face_cache_meta.json').write_text(json.dumps(metas))
     return X.astype(float), metas
 
 
@@ -506,10 +584,14 @@ def sample_weights(meta, idx):
             return 'morph'
         if st.startswith('own_'):
             return 'own'
+        if st.startswith('sbi_'):
+            return 'sbi'
         return st
     keys = [(meta[i]['label'], fam(meta[i])) for i in idx]
     c = collections.Counter(keys)
-    return np.array([1.0 / c[k] * (OWN_WEIGHT if meta[i]['kind'] == 'own' else 1.0)
+    return np.array([1.0 / c[k] * (OWN_WEIGHT if meta[i]['kind'] == 'own'
+                                   else SBI_WEIGHT if meta[i]['kind'] == 'sbi'
+                                   else 1.0)
                      for k, i in zip(keys, idx)])
 
 
@@ -517,11 +599,18 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--workers', type=int, default=2)
     ap.add_argument('--members', type=int, default=8)
+    ap.add_argument('--sbi-per-real', type=int, default=0,
+                    help='opt-in SBI pseudo-fakes per train-split '
+                         'gate-passing real face (default 0 = off; '
+                         'shipped checkpoint was trained without SBI)')
     args = ap.parse_args()
+    if args.sbi_per_real < 0:
+        ap.error('--sbi-per-real must be >= 0')
     import numpy as np
     from opendeepfake.face_forensics import BLOCK_LAYOUT, block_slices
     rows = assign_splits(list(csv.DictReader((DATA / 'manifest.csv').open())))
-    X, meta = extract(rows, workers=args.workers)
+    X, meta = extract(rows, workers=args.workers,
+                      sbi_per_real=args.sbi_per_real)
     for m in meta:
         m['gate'] = gate(m)
     bs = block_slices()
@@ -532,19 +621,25 @@ def main():
     def where(pred):
         return np.array([i for i, m in enumerate(meta) if m['gate'] and pred(m)])
 
-    tr = where(lambda m: m['split'] == 'train' and m['kind'] in ('base', 'aug', 'aug2', 'aug3', 'own'))
+    def _sbi_ok(m):
+        return (args.sbi_per_real > 0 and m['kind'] == 'sbi'
+                and int(m.get('sbi_index', 0)) < args.sbi_per_real)
+    tr = where(lambda m: m['split'] == 'train' and (
+        m['kind'] in ('base', 'aug', 'aug2', 'aug3', 'own') or _sbi_ok(m)))
     mu, sd = X[tr][:, fi].mean(0), X[tr][:, fi].std(0)
     sd[sd < 1e-6] = 1.0
     def tr_x(idx):
         return np.clip((X[idx][:, fi] - mu) / sd, -6, 6)
     y_tr = np.array([meta[i]['label'] for i in tr])
     w_tr = sample_weights(meta, tr)
-    print(f'train n={len(tr)} (base+aug+aug2+aug3+own, gate-passing)')
+    n_sbi = int(sum(1 for i in tr if meta[i]['kind'] == 'sbi'))
+    print(f'train n={len(tr)} (base+aug+aug2+aug3+own'
+          f'{"+sbi" if n_sbi else ""}, gate-passing; sbi rows={n_sbi})')
     # Two-resolution ensemble: half the members train without the
     # 256px whole-image copies (native-resolution strength), half
     # with them (downscaled robustness); the mean logit keeps both.
-    tr_native = where(lambda m: m['split'] == 'train' and m['kind'] in
-                      ('base', 'aug', 'aug2', 'own'))
+    tr_native = where(lambda m: m['split'] == 'train' and (
+        m['kind'] in ('base', 'aug', 'aug2', 'own') or _sbi_ok(m)))
     members = []
     for k in range(args.members):
         hidden = 96 if k % 2 == 0 else 128
@@ -614,7 +709,10 @@ def main():
     results = {'protocol': 'identity-disjoint still-face; dev selection/calibration; '
                            'eval scored once; per-protocol metrics (pooled is domain-confounded)',
                'feature_dim_used': int(len(fi)), 'own_weight': OWN_WEIGHT,
-               'train_n': int(len(tr)), 'dev_threshold': round(float(thr), 4),
+               'train_n': int(len(tr)),
+               **({'sbi_per_real': args.sbi_per_real, 'sbi_train_rows': n_sbi,
+                   'sbi_weight': SBI_WEIGHT} if n_sbi else {}),
+               'dev_threshold': round(float(thr), 4),
                'platt': platt}
     for split in ('dev', 'eval', 'sample'):
         idx = where(lambda m, split=split: m['split'] == split)

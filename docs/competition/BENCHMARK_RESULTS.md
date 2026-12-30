@@ -310,6 +310,81 @@ augmentation (noise/codec/low-pass/reverb) with extra-feature
 re-extraction: LOAO and dev both worse — channel augmentation appears
 to destroy the artefacts the extra front end keys on.
 
+## 2026-12-30 (later still): one-class bona-fide audio member — kept
+
+A one-class member on the 204-d phys vector (bona-fide-only scaler
++ PCA-64 + diagonal GMM k=2; raw score = negative mean
+log-likelihood per dimension, higher = spoof-like) was selected
+from 161 one-class candidates by train leave-one-attack-out (LOAO)
++ dev gate only; eval (same seed-42 subset, n=994, unseen attacks
+A07-A19) was scored once for reporting. Fusion is now equal 0.25
+standardised weights over lfcc_mlp + extra_mlp + phys_mlp +
+phys_oc_gmm (extra-logreg/DSP weight 0; Platt + threshold refit on
+dev only). LOAO fused AUC 0.9195 / EER 0.1613 vs 0.9023 / 0.1826
+without the member (OC member alone LOAO 0.8180 / 0.2419, dev AUC
+0.8273, dev gate passed). Eval: **AUC 0.9797, EER 0.0644**, AP
+0.9836 (was 0.976 / 0.072; same EER code both sides — the repo
+interpolated-DET EER on identical integrated scores is 0.064).
+Weakest attacks remain the voice-conversion pair, improved:
+**A17 0.868** (was 0.850), **A18 0.882** (was 0.842); all other
+attacks >= 0.995, paid for by <= 0.0008 AUC on several saturated
+attacks. OC member alone eval AUC 0.8808 / EER 0.1841. Integrated
+`predict` on the cached eval features reproduces 0.9797 / 0.0644
+and A17 0.8684 / A18 0.8815 (integration check only, no selection
+on eval). Caveats: 161 candidates selected on one LOAO estimate
+(multiple-comparison inflation; LOAO gain +0.0172 vs eval gain
++0.0041), per-attack eval n=38 spoof, full official eval and
+cross-dataset behaviour NOT RUN. EER 6.4% on this subsample is
+not 98% separation and not under 4% overall error. Machine-
+readable: `benchmarks/asvspoof2019_la_lfcc_results.json`
+(`oneclass_2026_12_30`).
+
+## Audio-visual synchronisation channel (2026-12-30)
+
+The AV module now uses `src/opendeepfake/av_sync_channel.py`:
+mouth-motion (lower-central ROI) vs audio-envelope lag correlation
+at 25 fps (40 ms offset resolution), silence trimmed from both
+streams by the same time bounds before scoring (the FakeAVCeleb
+leading-silence shortcut guard), an explicit INCONCLUSIVE band
+carrying `score=None` (fusion excludes it; it never counts
+against a clip), and honest trained-backend status in evidence
+(`trained_sync`: CHECKPOINT_MISSING when no operator checkpoint
+is supplied). No SyncNet weights are downloaded or bundled: the
+Oxford model is research-use under CC Attribution (~144 MB with
+face detector) and there is no torch in the core environment; an
+operator-supplied checkpoint plus torch would feed a per-lag
+distance curve into the same scoring core, replacing (never
+averaging with) the DSP result.
+
+Limits, stated plainly: this measures lip/audio synchronisation,
+not fakeness — dubbed genuine media and off-camera speech can
+score OUT_OF_SYNC, lip-synced fakes IN_SYNC. The DSP backend is a
+heuristic proxy, not a trained SyncNet; in constructed tests
+unrelated dubbed speech often escapes the inconclusive gate
+(15/20 OUT_OF_SYNC), so confidence is reduced, not eliminated.
+Scores are uncalibrated (gates/tolerance are design constants)
+until fitted on licensed genuine-vs-time-shifted clips, and even
+then that calibrates offset detection only; deepfake claims still
+require sealed labelled evaluation (e.g. FakeAVCeleb with
+identical trimming applied to every clip, genuine and fake alike,
+with per-class leading-silence reported). Constructed-clip tests
+verify offset sign/recovery, trimming and gating only — they are
+not deepfake accuracy.
+
+## SBI face augmentation experiment (2026-12-30) — rejected
+
+Self-Blended Images augmentation (own landmark-free generator,
+`src/opendeepfake/sbi.py`, train-split gate-passing reals only)
+was tested under the exact face protocol with dev-only selection
+and one sealed-eval scoring. Dev-selected variant (2 SBI/real,
+weight 0.5): morph AUC +0.009 (0.985 -> 0.994) and EER gains, but
+synthetic AUC **-0.024** (0.945 -> 0.921, 14 eval fakes) and
+own-local AUC essentially flat (+0.002). It fails the predeclared
+keep rule, the candidate checkpoint was **not** shipped, and the
+face checkpoint is unchanged. The generator remains available as
+opt-in training augmentation only (`--sbi-per-real`, default off).
+Full log: `docs/competition/FACE_EXPERIMENT_LOG.md`.
+
 ## Face still-image model — open-licence data (2026-12-30, CPU)
 
 First trained face model in the shipped image/video path

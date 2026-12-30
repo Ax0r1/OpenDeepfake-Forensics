@@ -103,7 +103,7 @@ troubleshooting: [docs/competition/DEMO.md](docs/competition/DEMO.md).
 | **Image** | Trained face-manipulation model (skin-cascade localisation + region forensic features, openly licensed still faces) when a face passes the gate, plus noise/ELA/FFT/blockiness heuristic evidence | Face score or heuristic fallback, suspicious-region heatmap |
 | **Video** | PNG frame sampling (native res. capped 960 px, OpenCV fallback without ffmpeg), per-frame face model with pooled face-logit aggregation, temporal flicker | Pooled face score, suspicious frames/intervals on the original timeline |
 | **Audio** | Voice activity, spectral flatness/centroid, mel-filterbank dynamics, pitch jitter | Suspicious audio intervals, waveform/spectrogram data |
-| **Audio-visual** | Audio envelope vs. visual motion-energy lag correlation | Synchronisation score with dubbing/delay caveats |
+| **Audio-visual** | Mouth-motion vs. audio-envelope lag correlation at 25 fps, silence trimmed from both streams by the same bounds | Synchronisation verdict (IN_SYNC / OUT_OF_SYNC / INCONCLUSIVE with score=None) with dubbing/delay caveats; trained SyncNet-style backend operator-supplied only, weights not bundled |
 | **Provenance** | SHA-256, EXIF/XMP/container metadata, C2PA/JUMBF credential markers | Independent provenance status — absence of C2PA is never treated as manipulation |
 | **Fusion** | Weighted fusion + learned logistic fusion, calibration, uncertainty, contradiction detection | Final category with missing-modality handling |
 
@@ -298,9 +298,12 @@ and write nothing.
 Real-data benchmarks have been run: ASVspoof 2019 LA subsample
 (official partitions, unseen eval attacks, identical seed-42 eval
 set) - integrated LFCC + CQCC-like extra + prosody/physiology (phys)
-front-end MLP ensembles with equal-weight fusion ROC-AUC 0.976,
-EER 0.072 (previous component set 0.972 / 0.081; extra-front-end MLP
-alone 0.978 / 0.077; earlier stacking fusion 0.961 / 0.100); DSP logistic regression alone 0.831 / 0.238; shipped
+front-end MLP ensembles plus a one-class bona-fide phys member
+(PCA64 + diagonal GMM), equal 0.25-weight fusion ROC-AUC 0.9797,
+EER 0.0644 (weakest unseen attacks A17 0.868 / A18 0.882, both
+voice conversion; previous component set without the one-class
+member 0.976 / 0.072; extra-front-end MLP alone 0.978 / 0.077;
+earlier stacking fusion 0.961 / 0.100); DSP logistic regression alone 0.831 / 0.238; shipped
 heuristic AUC 0.517 (chance level). Image pipeline: CIFAKE
 (32x32 AI-generated vs real, MIT-stated, **not face deepfake**)
 forensic/frequency logistic regression test ROC-AUC 0.955,
@@ -329,9 +332,13 @@ Judges/reviewers: the one-command demo package is
   family is near chance. When no face passes the localisation
   gate, image/video fall back to diagnostic DSP evidence at lower
   confidence, never an authentic verdict. The audio score is
-  a small trained LFCC + CQCC-like extra-front-end MLP ensemble
-  (ASVspoof 2019 LA English TTS/VC;
+  a small trained LFCC + CQCC-like extra + phys MLP ensemble plus a
+  one-class bona-fide phys member (ASVspoof 2019 LA English TTS/VC;
   measured limits in the benchmark doc), not AASIST/RawNet2/wav2vec.
+  An SBI self-blended augmentation experiment for the face model
+  failed its predeclared keep rule (synthetic AUC -0.024) and is
+  opt-in training-only, not in the shipped checkpoint
+  (docs/competition/FACE_EXPERIMENT_LOG.md).
   Learned fusion
   is trained on in-repo synthetic fixtures with held-out calibration;
   synthetic metrics are not detection accuracy.
@@ -343,7 +350,13 @@ Judges/reviewers: the one-command demo package is
   requires `c2pa-python` plus a trust list.
 - GPU execution is supported by the adapters (CUDA auto-selection) but was
   not tested in the build environment.
-- Lip-sync mismatch alone is not proof of manipulation.
+- Lip-sync mismatch alone is not proof of manipulation. The AV
+  channel measures synchronisation, not fakeness: dubbed genuine
+  media and off-camera speech can score OUT_OF_SYNC, lip-synced
+  fakes IN_SYNC. Its DSP backend is an uncalibrated heuristic proxy,
+  not a trained SyncNet (no weights bundled - research-use
+  restriction); INCONCLUSIVE results carry score=None and never
+  count against a clip in fusion.
 
 ## Repository map
 

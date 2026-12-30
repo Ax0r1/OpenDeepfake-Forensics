@@ -112,3 +112,54 @@ still often cross the threshold — 9/21 below it — a reported
 weakness). Also fixed: single-module fusion no longer applies
 the synthetic-fixture calibration that mapped an image score of
 0.3 to 0.74; the trained module score passes through unchanged.
+
+## SBI self-blended augmentation experiment (2026-12-30) — REJECTED
+
+Own landmark-free implementation of the Self-Blended Images idea
+(Shiohara & Yamasaki, CVPR 2022; no code/weights from the
+research-only SBI repository): one real face, source branch with
+small affine shift/scale/rotation about the face centre plus
+stronger colour/frequency transforms, target branch milder, soft
+angularly deformed elliptical inner-face mask (20% partial), 60%
+mild global JPEG/resize post-processing. Generator kept as
+`src/opendeepfake/sbi.py` (training-only; returns composite + soft
+mask + parameters, deterministic per image/box/seed).
+
+Protocol: exact `scripts/train_face_open.py` splits/gate/features/
+members; SBI generated only from gate-passing base real faces in
+the train split (536 images: FairFace 353, FRLL 105, FFHQ-CC 78;
+outputs are derivatives inheriting the source licence). Variants
+predeclared (1 or 2 SBI/real x family weight 0.5/1.0), selection
+on dev only with guardrails, sealed eval scored once for the
+retrained baseline and the dev-selected variant (`sbi2_w05`: 2 per
+real, 976 gate-passing rows used, weight 0.5) together.
+
+Sealed eval, retrained baseline -> SBI variant (AUC/EER):
+morph 0.985/0.060 -> 0.994/0.032 (+0.009); synthetic
+0.945/0.143 -> 0.921/0.143 (**-0.024**, only 14 eval fakes, so
+noisy, but a material point-estimate drop); own local
+manipulation 0.881/0.209 -> 0.883/0.182 (AUC essentially flat,
++0.002); augmented 0.990/0.054 -> 0.994/0.035; img256 diagnostic
+0.986/0.054 -> 0.983/0.049. Held-out SBI diagnostic AUC was only
+~0.56 even after SBI training, so the morph gain reads as a
+regularisation/boundary-evidence effect, not learned SBI
+detection, and seed variance is large.
+
+**Verdict: do NOT ship.** It fails the predeclared keep rule
+(eval own-local AUC delta >= +0.01 and morph/synthetic AUC delta
+>= -0.01). The candidate checkpoint was not integrated; the
+shipped face checkpoint is unchanged. Baseline-reproduction
+caveat: the retrained baseline did not exactly reproduce the
+published numbers (feature cache/gate row set drift and/or seed
+variance), so deltas are retrained-vs-retrained and any retry
+must re-baseline first and average over member-seed sets.
+
+Integration kept: generator module + tests, and an opt-in
+`--sbi-per-real` flag in `scripts/train_face_open.py` (default 0 =
+off, train-split gate-passing reals only, family weight 0.5).
+Follow-ups if revisited: multi-seed member sets, source-stratified
+SBI weighting or matched sham-blend real controls (SBI fakes were
+63% FairFace-derived, which may be what hurts synthetic/own
+ranking), and a boundary-heatmap head supervised by the returned
+soft mask. No SBI gain is claimed publicly on this evidence, and
+no weak family reached 98% separation.
