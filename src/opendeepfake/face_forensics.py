@@ -748,7 +748,21 @@ def analyze_face_rgb(rgb, ck=None):
         ck = load_checkpoint()
     if ck is not None:
         pred = predict(ck, vector)
-        out.update({"score": pred["score"], "mlp_score": pred["mlp_score"],
+        score = pred["score"]
+        # Dev-selected small-face calibration: whole-image downscaling
+        # to <=320 px with a small localised face (box width <=120 px)
+        # shifted real studio portraits toward fake (paired dev
+        # FRLL logit shift +1.93); a -1.0 logit offset for exactly
+        # that framing was selected on dev only. See
+        # docs/competition/FACE_EXPERIMENT_LOG.md.
+        cal = ck.get("small_face_calibration") or {}
+        applied = bool(cal and max(rgb.shape[:2]) <= cal.get("max_image_side", 0)
+                       and bw <= cal.get("max_box_width", 0))
+        if applied:
+            score = _sigmoid(_logit(score) + float(cal["logit_offset"]))
+        out.update({"score": score, "raw_score": pred["score"],
+                    "small_face_calibration_applied": applied,
+                    "mlp_score": pred["mlp_score"],
                     "logreg_score": pred["logreg_score"],
                     "member_score_std": pred["member_score_std"],
                     "fused_logit": pred["fused_logit"],

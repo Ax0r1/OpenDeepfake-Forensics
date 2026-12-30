@@ -163,3 +163,49 @@ SBI weighting or matched sham-blend real controls (SBI fakes were
 ranking), and a boundary-heatmap head supervised by the returned
 soft mask. No SBI gain is claimed publicly on this evidence, and
 no weak family reached 98% separation.
+
+## Small-face recalibration (2026-12-30) — KEPT
+
+Trigger: operator ran `python scripts\face_quick.py` on the bundled
+57-image 256 px sample (4.7 s): morph AUC 0.9048, synthetic 0.9004,
+but frll_real accuracy 0.4286 (mean 0.5196 vs threshold 0.5308) —
+downscaled real studio portraits were flagged fake.
+
+Diagnosis (cached features, dev/eval/sample splits): base-resolution
+FRLL real means 0.147/0.065/0.085 vs img256 means 0.393/0.387/0.570;
+paired dev FRLL logit shift img256-vs-base +1.93. The equal-weight
+fusion let the logreg component (sample img256 AUC 0.65) drag down
+the MLP ensemble (0.94). Size-only offsets fail: morph/own/FairFace
+base images are natively small, so pooled dev wants ~zero offset and
+any FRLL-sized offset sacrifices fake TPR. Blur TTA reproduces the
+damage (dev frll mean 0.82); flip hurts; up2 TTA loses gate coverage.
+
+Pre-set keep rule: eval morph/synthetic/local AUC drop <=0.005 vs
+shipped, dev img256 balanced accuracy improves, eval img256 real
+accuracy improves, fake TPR not materially sacrificed. Selection on
+dev only; eval/sample reported once.
+
+Kept (`scripts/recalibrate_face.py`, members unchanged): fusion
+weights face_mlp 0.8 / face_logreg 0.2, protocol-balanced Platt +
+EER threshold 0.4811 recomputed on dev, and a small-face logit
+offset -1.0 for image side <=320 px with localised box width
+<=120 px (dev box-width x offset grid). Results: dev img256 bal
+acc 0.930 -> 0.967; eval morph AUC 0.988 -> 0.996, synthetic
+0.960 -> 0.977, local 0.904 -> 0.935, img256 0.983 -> 0.992
+(bal 0.941 -> 0.967, frll img256 acc 0.69 -> 0.89); bundled
+sample morph AUC 0.905 -> 0.982, synthetic 0.900 -> 0.913,
+frll_real acc 0.43 -> 0.81 (mean 0.52 -> 0.31), coverage 50/57
+unchanged. Inconclusive band [0.258, 0.630]: 5.7% eval
+inconclusive, decided error 0.026 vs 0.054 no rejection.
+Caveats: the offset is framing-dependent (wider-framed studio
+portraits in small images are not corrected; conditioned dev
+subset is small); cache/gate row counts drift slightly from the
+original training run, so n differs by a few rows.
+
+Rejected under the same keep rule: retrain variants (all members
+aug3; aug3 x2 both labels; aug3 x3 real-only; 16 members) — each
+improved sample frll accuracy to 0.57-0.62 but dropped eval
+morph/synthetic/local AUC by 0.003-0.078. A same-seed shipped-recipe
+retrain does not reproduce the shipped members (W1 correlation
+~0.45-0.53), so retrain comparisons are confounded until that
+drift is resolved; the recalibration above avoids retraining.

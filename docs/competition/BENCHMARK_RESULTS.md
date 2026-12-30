@@ -390,8 +390,8 @@ Full log: `docs/competition/FACE_EXPERIMENT_LOG.md`.
 First trained face model in the shipped image/video path
 (`src/opendeepfake/face_forensics.py`,
 `checkpoints/face_open_ensemble.json`, SHA-256
-`099f2359a66e830ce2bce6c380f388388fd3e6f30614ad0b26f9519558f9817e`,
-768 KB). Reproduce with `python scripts/train_face_open.py`
+`37d066fed21baf47718688b449176d52a6417e881e5aef9e40d7ba6d4c184fd7`,
+750 KB). Reproduce with `python scripts/train_face_open.py`
 (data in gitignored `data/face_open`, licences in its LICENCE.md;
 experiment log: `docs/competition/FACE_EXPERIMENT_LOG.md`;
 machine-readable: `benchmarks/face_open_results.json`).
@@ -417,9 +417,19 @@ verification and an explicit gate; only gate-passing faces are
 scored (coverage below). 316-d region forensic features minus
 localisation descriptors (310-d), NumPy MLP ensemble (two-resolution:
 half the members also train on 256 px whole-image copies) +
-logistic regression, equal standardised-logit fusion, Platt +
-threshold (0.5308) from dev only, protocol-balanced over native
-and downscaled dev copies. Selection by dev +
+logistic regression, 0.8/0.2 standardised-logit fusion, Platt +
+threshold (0.4811) and a small-face logit offset (image <=320 px,
+box width <=120 px) from dev only, protocol-balanced over native
+and downscaled dev copies. The fusion weight and offset are the
+2026-12-30 dev-selected recalibration (members unchanged;
+`scripts/recalibrate_face.py`); equal fusion let the logreg
+component drag down 256 px scores and downscaled real studio
+portraits crossed the threshold (bundled real accuracy 0.43).
+Retrain variants (all-aug3 members, aug3 upweighting, 16 members)
+were rejected under a pre-set keep rule — see
+`docs/competition/FACE_EXPERIMENT_LOG.md`. Cache/gate row counts
+drift slightly from the original training run, so n below differs
+by a few rows from the first report. Selection by dev +
 leave-one-manipulation/stratum-out; eval identities never trained
 on. Note: the eval img256 diagnostic was consulted during the
 resolution-robustness fix, so treat eval as a reporting set, not a
@@ -430,11 +440,11 @@ domain-confounded and is not quoted):
 
 | Protocol (eval) | n (fake/real) | ROC-AUC [95% CI] | EER | Bal. acc. @ dev thr |
 |---|---|---|---|---|
-| Morph: FRLL real vs DiM morphs | 209 (173/36) | **0.988** [0.977, 0.998] | 0.057 | 0.928 |
-| Synthetic: FairFace/FFHQ-CC real vs Syn-Vis | 165 (17/148) | **0.960** [0.891, 1.000] | 0.116 | 0.902 |
-| Own local manipulations vs real | 345 (161/184) | 0.904 [0.871, 0.933] | 0.162 | 0.753 |
-| Augmented copies (JPEG/resize/blur/downscale) | 727 (370/357) | 0.993 [0.989, 0.997] | 0.034 | 0.966 |
-| Whole image downscaled to 256 px | 372 (185/187) | 0.983 [0.969, 0.993] | 0.059 | 0.941 |
+| Morph: FRLL real vs DiM morphs | 208 (173/35) | **0.996** [0.989, 1.000] | 0.029 | 0.954 |
+| Synthetic: FairFace/FFHQ-CC real vs Syn-Vis | 160 (14/146) | **0.977** [0.921, 1.000] | 0.070 | 0.889 |
+| Own local manipulations vs real | 340 (159/181) | 0.935 [0.908, 0.958] | 0.138 | 0.746 |
+| Augmented copies (JPEG/resize/blur/downscale) | 717 (365/352) | 0.997 [0.995, 0.999] | 0.027 | 0.975 |
+| Whole image downscaled to 256 px | 368 (183/185) | 0.992 [0.982, 0.998] | 0.027 | 0.967 |
 
 Per morph algorithm AUC (eval, vs FRLL real): dim_a 0.986,
 dim_c 0.995, fast_dim 1.000, fast_dim_ode 0.989, greedy_dim 0.970
@@ -446,9 +456,9 @@ Leave-one-stratum-out: without morph training, morph AUC is ~0.52
 model does **not** generalise to a wholly unseen manipulation
 family from other families alone.
 
-Gate coverage (eval): FRLL/morphs 100% (greedy_dim_s 28/29),
-FFHQ-CC 27/29, FairFace 121/182 (66%), Syn-Vis 17/35 (49% — CGI
-faces often fail eye verification). Unscored faces return no
+Gate coverage (eval, current cache/gate): FRLL 35/36, morphs
+100% (greedy_dim_s 28/29), FFHQ-CC 27/29, FairFace 119/182 (65%),
+Syn-Vis 14/35 (40% — CGI faces often fail eye verification). Unscored faces return no
 score and fall back to heuristic evidence at lower confidence,
 never an authentic verdict.
 
@@ -457,17 +467,20 @@ heuristic scores morph AUC **0.113** (anti-correlated) and synvis
 AUC 0.824; there was previously no face model at all (CIFAKE
 heuristic AUC 0.657 was on 32x32 non-face images). Bundled
 held-out sample (`samples/face_sample`, 57 images, 256 px):
-coverage 50/57, morph AUC 0.905, synthetic AUC 0.900, but only
-9/21 downscaled FRLL reals fall below the dev threshold — the
-256 px operating point for studio portraits is a known weakness,
-reported rather than hidden. Inconclusive band from dev
-[0.499, 0.605]: 1.6% of eval inconclusive, decided error 0.079
-vs 0.083 with no rejection (small gain; the band is narrow
-because dev scores are polarised).
+coverage 50/57, morph AUC **0.982** (was 0.905 before the
+recalibration), synthetic AUC 0.913 (was 0.900), and 17/21
+downscaled FRLL reals now fall below the dev threshold (was
+9/21; mean real score 0.31 vs 0.52). The small-face calibration
+is framing-dependent: wider-framed studio portraits in small
+images are not corrected, and small-face fakes are shifted down
+with the reals (none crossed the threshold in dev/eval/sample
+beyond the reported TPR). Inconclusive band from dev
+[0.258, 0.630]: 5.7% of eval inconclusive, decided error 0.026
+vs 0.054 with no rejection.
 
 Honest limits: still faces only; morph/synthetic/local-edit
 evidence is not face-swap video proof; Syn-Vis is semi-realistic
-CGI with only 17 scored eval fakes; FairFace/Syn-Vis coverage is
+CGI with only 14 scored eval fakes; FairFace/Syn-Vis coverage is
 limited by the skin-cascade localiser; compression, profile pose
 and occlusion are untested at scale. FaceForensics++/Celeb-DF
 per-video benchmark: **NOT RUN** (needs licensed data; the

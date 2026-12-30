@@ -44,9 +44,13 @@ ensemble/logreg logit fusion, trained on openly licensed still
 faces (FRLL CC BY 4.0, DiM-FRLL morphs CC BY-SA 4.0, FairFace
 CC BY 4.0, FFHQ-CC per-photo CC-BY/PDM/CC0, Syn-Vis CC0, plus
 self-generated local manipulations of train reals). Identity-
-disjoint eval: morph AUC 0.988/EER 0.057, synthetic AUC
-0.960/EER 0.116, local-manipulation AUC 0.904, 256 px diagnostic
-AUC 0.983; gate coverage 49-100% by stratum. Integrated as the
+disjoint eval (dev-recalibrated 2026-12-30, members unchanged:
+0.8/0.2 MLP/logreg fusion + small-face logit offset, both
+dev-selected): morph AUC 0.996/EER 0.029, synthetic AUC
+0.977/EER 0.070, local-manipulation AUC 0.935, 256 px diagnostic
+AUC 0.992; gate coverage 40-100% by stratum on the current
+cache/gate row set (counts drift slightly from the original
+training run; see benchmarks/face_open_results.json). Integrated as the
 image score when a face passes the gate and pooled per frame for
 video; no face means heuristic evidence at lower confidence,
 never authentic. NOT trained or benchmarked on

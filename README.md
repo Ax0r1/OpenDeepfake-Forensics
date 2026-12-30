@@ -310,10 +310,12 @@ forensic/frequency logistic regression test ROC-AUC 0.955,
 EER 0.109; shipped image heuristic AUC 0.657, chance-level at its
 0.5 threshold; blur/downscale robustness collapse documented.
 Face still-image model (open-licence data, identity-disjoint
-eval): morph AUC 0.988/EER 0.057, synthetic-headshot AUC
-0.960/EER 0.116, local-manipulation AUC 0.904, 256 px diagnostic
-AUC 0.983; previous image heuristic on the same morph protocol
-AUC 0.113. Not a FaceForensics++/Celeb-DF face-swap video
+eval, dev-recalibrated 2026-12-30): morph AUC 0.996/EER 0.029,
+synthetic-headshot AUC 0.977/EER 0.070, local-manipulation AUC
+0.935, 256 px diagnostic AUC 0.992; bundled 256 px sample morph
+AUC 0.982 with real-face accuracy 0.81 (was 0.905 / 0.43 before
+the recalibration); previous image heuristic on the same morph
+protocol AUC 0.113. Not a FaceForensics++/Celeb-DF face-swap video
 benchmark (not run; needs licensed data).
 See [docs/competition/BENCHMARK_RESULTS.md](docs/competition/BENCHMARK_RESULTS.md).
 Judges/reviewers: the one-command demo package is

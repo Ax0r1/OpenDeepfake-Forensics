@@ -36,8 +36,10 @@ only; eval scored once at the end):
 - Features: 316-d face_forensics vector minus the 6 localisation
   descriptors (310-d; localisation descriptors hurt
   leave-one-algorithm-out generalisation). Classifier: NumPy MLP
-  ensemble + logistic regression, equal-weight standardised-logit
-  fusion, Platt calibration and EER threshold from dev only
+  ensemble + logistic regression, 0.8/0.2 standardised-logit
+  fusion (dev-selected; equal weight let the logreg component drag
+  down 256 px scores), Platt calibration, EER threshold and a
+  small-face logit offset from dev only
   (protocol-balanced over base + downscaled dev copies, so the
   operating point is resolution-robust). CPU only, no torch/sklearn.
 - Only faces passing the localisation gate are trained/scored;
@@ -80,6 +82,16 @@ EVAL_IDS = ['004', '008', '012', '024', '033', '036', '037', '045', '061',
             '092', '096', '103', '104', '108', '125', '128', '141', '142']
 OWN_WEIGHT = 0.5
 SBI_WEIGHT = 0.5  # opt-in SBI family multiplier (mirrors OWN_WEIGHT)
+# Dev-selected 2026-12-30 (see scripts/recalibrate_face.py and
+# docs/competition/FACE_EXPERIMENT_LOG.md): MLP-heavy fusion plus a
+# small-face logit offset for small images with a small localised
+# face, where downscaled real studio portraits shifted toward fake.
+FUSION_WEIGHTS = {'face_mlp': 0.8, 'face_logreg': 0.2}
+SMALL_FACE = {'max_image_side': 320, 'max_box_width': 120,
+              'logit_offset': -1.0,
+              'selection': 'dev only: box-width x offset grid, '
+                           'max dev img256 balanced accuracy s.t. '
+                           'dev morph/synthetic/local AUC guardrails'}
 
 
 def stratum(r):
@@ -665,7 +677,8 @@ def main():
     logit_sd = {k: float(v.std() or 1.0) for k, v in comp_dev.items()}
     def fused_z(idx):
         comp, _, _ = components(idx)
-        return sum((comp[k] - logit_mu[k]) / logit_sd[k] for k in comp) / len(comp)
+        return sum(FUSION_WEIGHTS[k] * (comp[k] - logit_mu[k]) / logit_sd[k]
+                   for k in comp)
     z_dev = fused_z(dev)
     y_dev = np.array([meta[i]['label'] for i in dev])
     # Protocol-balanced weights: morph protocol and synvis protocol equal.
@@ -678,12 +691,22 @@ def main():
     # Platt: logistic regression on z_dev (1-d).
     pw, pb = train_logreg(z_dev[:, None], y_dev, w_dev, l2=0.01, epochs=300)
     platt = {'a': float(pw[0]), 'b': float(pb)}
-    s_dev = sigmoid(platt['a'] * z_dev + platt['b'])
+    def apply_small_face(s, idx):
+        s = np.array(s, dtype=float)
+        for j, i in enumerate(idx):
+            m = meta[i]
+            if (max(m['img_w'], m['img_h']) <= SMALL_FACE['max_image_side']
+                    and (m['box'][2] - m['box'][0])
+                    <= SMALL_FACE['max_box_width']):
+                s[j] = sigmoid(logit(s[j]) + SMALL_FACE['logit_offset'])
+        return s
+    s_dev = apply_small_face(sigmoid(platt['a'] * z_dev + platt['b']), dev)
     _, thr = eer_threshold(y_dev, s_dev, w_dev)
     print(f'dev platt={platt} threshold={thr:.4f}')
 
     def score(idx):
-        return sigmoid(platt['a'] * fused_z(idx) + platt['b'])
+        return apply_small_face(
+            sigmoid(platt['a'] * fused_z(idx) + platt['b']), idx)
 
     def protocol(idx, s, name):
         def sub(pred):
@@ -777,11 +800,12 @@ def main():
                      'W2_b64_f16': enc(m['W2']), 'W2_shape': list(m['W2'].shape),
                      'b2': [round(float(m['b2'][0]), 6)]} for m in members],
         'logreg': {'w': [round(float(v), 6) for v in lw], 'b': round(float(lb), 6)},
-        'fusion': {'weights': {'face_mlp': 0.5, 'face_logreg': 0.5},
+        'fusion': {'weights': FUSION_WEIGHTS,
                    'bias': 0.0, 'logit_mu': logit_mu, 'logit_sd': logit_sd},
         'platt': platt,
         'dev_threshold': round(float(thr), 4),
         'inconclusive_band': [round(lo, 4), round(hi, 4)],
+        'small_face_calibration': SMALL_FACE,
         'training_data': 'FRLL real (CC BY 4.0), DiM-FRLL morphs (CC BY-SA 4.0), '
                          'FairFace real (CC BY 4.0), FFHQ-CC real (per-photo '
                          'CC-BY/PDM/CC0), Syn-Vis synthetic (CC0), self-generated '

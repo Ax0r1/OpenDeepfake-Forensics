@@ -89,6 +89,14 @@ class TestFaceCheckpoint(unittest.TestCase):
         self.assertIsNotNone(ck, "bundled face checkpoint missing")
         self.assertEqual(ck["feature_dim"], 316)
         self.assertIn("dev_threshold", ck)
+        # Dev-selected recalibration (2026-12-30): MLP-heavy fusion
+        # plus small-face offset; see scripts/recalibrate_face.py.
+        self.assertEqual(ck["fusion"]["weights"],
+                         {"face_mlp": 0.8, "face_logreg": 0.2})
+        cal = ck["small_face_calibration"]
+        self.assertEqual(cal["max_image_side"], 320)
+        self.assertEqual(cal["max_box_width"], 120)
+        self.assertEqual(cal["logit_offset"], -1.0)
         self.assertIn("eval_metrics", ck)
         self.assertIn("limitations", ck)
         out = predict(ck, np.zeros(316))
