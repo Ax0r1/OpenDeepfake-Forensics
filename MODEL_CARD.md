@@ -17,8 +17,11 @@ logistic regression on forensic/frequency features trained on CIFAKE
 doc). It is a benchmark artefact, NOT integrated into the shipped
 image detector and not a face-deepfake model.
 Audio checkpoint `checkpoints/audio_lfcc_mlp_asvspoof2019.json`:
-LFCC + CQCC-like extra-front-end MLP ensembles with logistic stacking,
-trained on ASVspoof 2019 LA (ODC-By 1.0, English TTS/VC; subsample
-eval AUC 0.961, EER 0.100, extra-MLP component 0.978/0.077 — see
+LFCC + CQCC-like extra-front-end MLP ensembles with equal-weight
+standardised-logit fusion (DSP component excluded: weakest
+leave-one-attack-out component), trained on ASVspoof 2019 LA
+(ODC-By 1.0, English TTS/VC; subsample eval AUC 0.972, EER 0.081,
+extra-MLP component 0.978/0.077, previous stacking fusion
+0.961/0.100 — see
 benchmark doc for protocol and limits). Integrated as the default
 audio score; not AASIST/RawNet2/wav2vec and not proof of spoofing.

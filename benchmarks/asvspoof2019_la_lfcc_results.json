@@ -12,7 +12,7 @@
     "eval_attacks_unseen_in_train": true,
     "full_official_eval": false,
     "front_ends": "224-d LFCC + 439-d CQCC-like extra + 9-d DSP",
-    "fusion": "leave-one-attack-out stacking on train partition (held attack + held bonafide speakers, second attack as early-stopping validation), weights shrunk 50% toward equal standardised weights",
+    "fusion": "equal standardised-logit weights over lfcc_mlp+extra_mlp+extra_logreg, DSP excluded (LOAO AUC 0.642 vs 0.758-0.922 for the others); logit standardisation from leave-one-attack-out OOF on train; Platt + threshold from dev only",
     "calibration": "Platt on dev",
     "threshold_from": "dev EER point"
   },
@@ -64,15 +64,15 @@
       "far": 0.01,
       "frr": 0.01,
       "fnr": 0.01,
-      "roc_auc": 0.9997111111111111,
-      "pr_auc": 0.9997139694199351,
+      "roc_auc": 0.9997555555555555,
+      "pr_auc": 0.9997570491433817,
       "eer": 0.01,
       "balanced_accuracy": 0.99,
       "mcc": 0.98,
-      "average_precision": 0.9997139694199351,
-      "tpr_at_fpr_1pct": 0.99,
-      "brier": 0.012334993397016082,
-      "ece": 0.03035535545363242,
+      "average_precision": 0.9997570491433817,
+      "tpr_at_fpr_1pct": 0.9933333333333333,
+      "brier": 0.011728134207916503,
+      "ece": 0.057442471543615314,
       "confusion": {
         "tp": 297,
         "fp": 3,
@@ -80,7 +80,7 @@
         "fn": 3
       },
       "samples": 600,
-      "threshold": 0.8943119251332273
+      "threshold": 0.5685684927559219
     },
     "lfcc_mlp": {
       "accuracy": 0.9766666666666667,
@@ -197,32 +197,32 @@
   },
   "eval": {
     "fused": {
-      "accuracy": 0.8018108651911469,
-      "precision": 0.9900990099009901,
-      "recall_sensitivity": 0.6072874493927125,
-      "specificity": 0.994,
-      "f1": 0.7528230865746549,
-      "fpr": 0.006,
-      "far": 0.006,
-      "frr": 0.39271255060728744,
-      "fnr": 0.39271255060728744,
-      "roc_auc": 0.9614858299595141,
-      "pr_auc": 0.9686408880430208,
-      "eer": 0.1,
-      "balanced_accuracy": 0.8006437246963563,
-      "mcc": 0.6530858550720299,
-      "average_precision": 0.9686408880430208,
-      "tpr_at_fpr_1pct": 0.7267206477732794,
-      "brier": 0.07922064226051297,
-      "ece": 0.06201704723615813,
+      "accuracy": 0.8561368209255533,
+      "precision": 0.9943661971830986,
+      "recall_sensitivity": 0.7145748987854251,
+      "specificity": 0.996,
+      "f1": 0.8315665488810366,
+      "fpr": 0.004,
+      "far": 0.004,
+      "frr": 0.2854251012145749,
+      "fnr": 0.2854251012145749,
+      "roc_auc": 0.9722145748987854,
+      "pr_auc": 0.9773785587650523,
+      "eer": 0.08097165991902834,
+      "balanced_accuracy": 0.8552874493927125,
+      "mcc": 0.7414702540573168,
+      "average_precision": 0.9773785587650523,
+      "tpr_at_fpr_1pct": 0.8157894736842105,
+      "brier": 0.08894287013954313,
+      "ece": 0.10048760561253123,
       "confusion": {
-        "tp": 300,
-        "fp": 3,
-        "tn": 497,
-        "fn": 194
+        "tp": 353,
+        "fp": 2,
+        "tn": 498,
+        "fn": 141
       },
       "samples": 994,
-      "threshold": 0.8943119251332273
+      "threshold": 0.5685684927559219
     },
     "lfcc_mlp": {
       "accuracy": 0.7696177062374245,
@@ -339,8 +339,8 @@
     "fused_auc_cluster_bootstrap_ci": {
       "metric": "roc_auc",
       "groups": 67,
-      "low": 0.9510594469924382,
-      "high": 0.9712605619635193
+      "low": 0.962806100217865,
+      "high": 0.9794630814079972
     },
     "per_attack": {
       "A07": {
@@ -369,7 +369,7 @@
       },
       "A10": {
         "spoof_n": 38,
-        "fused_auc": 0.9662105263157895,
+        "fused_auc": 0.9794736842105263,
         "lfcc_mlp_auc": 0.6866315789473684,
         "extra_mlp_auc": 0.996421052631579,
         "extra_logreg_auc": 0.9696315789473684,
@@ -377,7 +377,7 @@
       },
       "A11": {
         "spoof_n": 38,
-        "fused_auc": 0.9974736842105263,
+        "fused_auc": 0.9978947368421053,
         "lfcc_mlp_auc": 0.9728947368421053,
         "extra_mlp_auc": 0.998578947368421,
         "extra_logreg_auc": 0.993,
@@ -385,7 +385,7 @@
       },
       "A12": {
         "spoof_n": 38,
-        "fused_auc": 0.9772105263157894,
+        "fused_auc": 0.9961578947368421,
         "lfcc_mlp_auc": 0.4922105263157895,
         "extra_mlp_auc": 0.9998947368421053,
         "extra_logreg_auc": 0.9980526315789474,
@@ -393,7 +393,7 @@
       },
       "A13": {
         "spoof_n": 38,
-        "fused_auc": 0.9802105263157894,
+        "fused_auc": 0.9888421052631579,
         "lfcc_mlp_auc": 0.6035789473684211,
         "extra_mlp_auc": 0.9989473684210526,
         "extra_logreg_auc": 0.993421052631579,
@@ -401,7 +401,7 @@
       },
       "A14": {
         "spoof_n": 38,
-        "fused_auc": 0.9902105263157894,
+        "fused_auc": 0.9910526315789474,
         "lfcc_mlp_auc": 0.9596315789473684,
         "extra_mlp_auc": 0.9887894736842106,
         "extra_logreg_auc": 0.9783157894736842,
@@ -409,7 +409,7 @@
       },
       "A15": {
         "spoof_n": 38,
-        "fused_auc": 0.9832631578947368,
+        "fused_auc": 0.9847894736842105,
         "lfcc_mlp_auc": 0.8606315789473684,
         "extra_mlp_auc": 0.9885263157894737,
         "extra_logreg_auc": 0.9766842105263158,
@@ -417,7 +417,7 @@
       },
       "A16": {
         "spoof_n": 38,
-        "fused_auc": 1.0,
+        "fused_auc": 0.9998947368421053,
         "lfcc_mlp_auc": 0.9999473684210526,
         "extra_mlp_auc": 0.9997894736842106,
         "extra_logreg_auc": 0.9991578947368421,
@@ -425,7 +425,7 @@
       },
       "A17": {
         "spoof_n": 38,
-        "fused_auc": 0.8275789473684211,
+        "fused_auc": 0.8493157894736842,
         "lfcc_mlp_auc": 0.7563157894736842,
         "extra_mlp_auc": 0.860578947368421,
         "extra_logreg_auc": 0.8054210526315789,
@@ -433,7 +433,7 @@
       },
       "A18": {
         "spoof_n": 38,
-        "fused_auc": 0.7771578947368422,
+        "fused_auc": 0.8514736842105263,
         "lfcc_mlp_auc": 0.6833157894736842,
         "extra_mlp_auc": 0.8818947368421053,
         "extra_logreg_auc": 0.8326842105263158,
@@ -441,7 +441,7 @@
       },
       "A19": {
         "spoof_n": 38,
-        "fused_auc": 1.0,
+        "fused_auc": 0.9998947368421053,
         "lfcc_mlp_auc": 0.9996315789473684,
         "extra_mlp_auc": 0.998,
         "extra_logreg_auc": 0.9902631578947368,
@@ -452,5 +452,76 @@
   "runtime_s": 865.6,
   "limitations": [
     "Subsample eval, not full 71k; English TTS/VC spoofing only; pooled-feature MLP/logreg ensemble is not AASIST/RawNet2/wav2vec; scores are evidence indicators, not proof."
-  ]
+  ],
+  "previous_stacking_fused_eval": {
+    "accuracy": 0.8018108651911469,
+    "precision": 0.9900990099009901,
+    "recall_sensitivity": 0.6072874493927125,
+    "specificity": 0.994,
+    "f1": 0.7528230865746549,
+    "fpr": 0.006,
+    "far": 0.006,
+    "frr": 0.39271255060728744,
+    "fnr": 0.39271255060728744,
+    "roc_auc": 0.9614858299595141,
+    "pr_auc": 0.9686408880430208,
+    "eer": 0.1,
+    "balanced_accuracy": 0.8006437246963563,
+    "mcc": 0.6530858550720299,
+    "average_precision": 0.9686408880430208,
+    "tpr_at_fpr_1pct": 0.7267206477732794,
+    "brier": 0.07922064226051297,
+    "ece": 0.06201704723615813,
+    "confusion": {
+      "tp": 300,
+      "fp": 3,
+      "tn": 497,
+      "fn": 194
+    },
+    "samples": 994,
+    "threshold": 0.8943119251332273
+  },
+  "experiments_2026_12_30": {
+    "note": "CPU experiments on cached features; model/fusion selection by leave-one-attack-out (LOAO) on train + dev only, eval scored for reporting on the same seed-42 subset. Baseline reproduced exactly from shipped checkpoint: fused AUC 0.9615 EER 0.100; weak attacks A18 0.777, A17 0.828.",
+    "kept": "equal-no-dsp fusion (above): eval AUC 0.9722 EER 0.081, worst attack A17 0.849. Rationale fixed before eval comparison: DSP was the weakest LOAO component (0.642 vs 0.758-0.922) and equal weights avoid stacking over-trusting LFCC, which collapsed on A12/A13.",
+    "not_kept": [
+      "HistGradientBoosting extra: LOAO 0.931/0.142, eval 0.955/0.103",
+      "ExtraTrees extra: LOAO 0.801/0.249, eval 0.960/0.102; LFCC+extra: LOAO 0.839/0.240, eval 0.951/0.114",
+      "LogReg extra C=0.003: LOAO 0.822/0.226, eval 0.965/0.097; C=0.01: 0.835/0.220, eval 0.963/0.105; C=0.03: 0.846/0.215, eval 0.960/0.122",
+      "LogReg LFCC+extra C=0.003/0.01/0.03: LOAO 0.905-0.928, eval 0.943-0.953 (LOAO ranking anti-correlates with unseen-family eval here)",
+      "LDA-shrinkage extra: LOAO 0.853/0.221, eval 0.853/0.211; ridge extra: LOAO 0.875/0.209, eval 0.855/0.213; both-features LDA/ridge eval 0.894/0.168-0.170",
+      "Extra-MLP stronger feature-noise augmentation (noise 0.35/feat-drop 0.10): LOAO 0.787/0.283, eval 0.976/0.073 (4 members) vs baseline config LOAO 0.794/0.277, eval 0.978/0.070; noise 0.50/feat-drop 0.15/hidden64: LOAO 0.776/0.292, eval 0.978/0.075. Stronger feature augmentation did not help.",
+      "Equal weights incl. DSP: eval 0.965/0.089; extra-pair only: 0.975/0.083; extra-MLP alone: 0.978/0.077 (already published component; not shipped alone because LOAO ranks it below LFCC and a single front end is less robust cross-dataset, which is NOT RUN)"
+    ],
+    "ood_inconclusive_tradeoff": {
+      "method": "two thresholds from dev score quantiles (authentic if score<=bonafide q_p, spoof if >=spoof q_1-p, else INCONCLUSIVE), applied to eval; equal-no-dsp score",
+      "rows": [
+        {
+          "dev_p": 0.9,
+          "inconclusive_rate_eval": 0.303,
+          "decided_error": 0.039,
+          "spoof_as_authentic_among_decided_spoof": 0.102
+        },
+        {
+          "dev_p": 0.95,
+          "inconclusive_rate_eval": 0.247,
+          "decided_error": 0.052,
+          "spoof_as_authentic_among_decided_spoof": 0.132
+        },
+        {
+          "dev_p": 0.975,
+          "inconclusive_rate_eval": 0.144,
+          "decided_error": 0.082,
+          "spoof_as_authentic_among_decided_spoof": 0.191
+        },
+        {
+          "dev_p": 0.99,
+          "inconclusive_rate_eval": 0.043,
+          "decided_error": 0.12,
+          "spoof_as_authentic_among_decided_spoof": 0.247
+        }
+      ],
+      "component_disagreement_rejection": "rejecting the most-disagreed samples (cut from dev): 28.8% inconclusive -> decided error 0.057; 37.7% -> 0.037; 48.1% -> 0.023; 55.4% -> 0.016 (vs 0.144 decided error at dev threshold with no rejection)"
+    }
+  }
 }

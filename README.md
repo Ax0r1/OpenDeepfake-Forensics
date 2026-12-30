@@ -252,11 +252,32 @@ once (unseen attacks A07-A19). Outputs:
 Interrupted runs resume with `--resume`. Without PyTorch/CUDA the
 script stops with a clear error and writes no results. No GPU result
 is claimed until that file exists from a real run.
+
+**Run the quick generalisation check first** (minutes, not hours):
+
+```powershell
+python scripts/train_audio_gpu.py --data data\asvspoof2019\LA --quick
+```
+
+It trains on a capped subset with one known attack held out and
+probes a small unseen-attack subset after every epoch (diagnostic
+only). A first full run reached dev EER 0.016 but unseen-attack
+EER 0.193 — dev performance alone does not prove generalisation,
+which is why the probe exists. Training now uses RawBoost-style
+augmentation (coloured noise, mu-law codec, low-pass, echo, speed,
+clipping, polarity) and class+attack-balanced sampling.
+
+To fuse the LFCC ensemble score with the GPU checkpoint score
+(fusion weight and threshold from dev only, seed-42 subsets):
+
+```powershell
+python scripts/ensemble_audio.py --data data\asvspoof2019\LA
+```
 Real-data benchmarks have been run: ASVspoof 2019 LA subsample
 (official partitions, unseen eval attacks, identical seed-42 eval
 set) - integrated LFCC + CQCC-like extra-front-end MLP ensembles with
-logistic stacking ROC-AUC 0.961, EER 0.100 (extra-front-end MLP alone
-0.978 / 0.077); DSP logistic regression alone 0.831 / 0.238; shipped
+equal-weight fusion ROC-AUC 0.972, EER 0.081 (extra-front-end MLP
+alone 0.978 / 0.077; previous stacking fusion 0.961 / 0.100); DSP logistic regression alone 0.831 / 0.238; shipped
 heuristic AUC 0.517 (chance level). Image pipeline: CIFAKE
 (32x32 AI-generated vs real, MIT-stated, **not face deepfake**)
 forensic/frequency logistic regression test ROC-AUC 0.955,

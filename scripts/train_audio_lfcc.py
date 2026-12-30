@@ -16,12 +16,18 @@ scripts/benchmark_asvspoof.py):
   (feature-noise augmentation, dropout, class-balanced batches, early
   stopping on dev AUC), logistic regression on the extra vector, and
   the shipped DSP logistic regression.
-- Fusion: component logits standardised and combined with
-  leave-one-attack-out stacking weights measured on the train
-  partition (each fold holds out one attack A01-A06 and a disjoint
-  set of bonafide speakers; a second attack is the early-stopping
-  validation fold). Platt calibration and the EER threshold come
-  from dev only. Eval is scored once for reporting.
+- Fusion: component logits standardised with leave-one-attack-out
+  (LOAO) statistics from the train partition (each fold holds out
+  one attack A01-A06 and a disjoint set of bonafide speakers; a
+  second attack is the early-stopping validation fold), then
+  combined with EQUAL weights over lfcc_mlp + extra_mlp +
+  extra_logreg. The DSP component is excluded: its LOAO AUC (0.642)
+  was far below the others (0.758-0.922), and the earlier LOAO
+  stacking weights over-trusted the LFCC component, which collapsed
+  on unseen attacks A12/A13. Equal weights are the robust-ensemble
+  guard; ``--fusion stacking`` reproduces the earlier recipe.
+  Platt calibration and the EER threshold come from dev only.
+  Eval is scored once for reporting.
 - Only the selected subset is fetched from the official archive via
   HTTP range requests; no dataset audio is redistributed. Feature
   matrices are cached in the work directory (``*_lfcc.npz`` /
@@ -324,6 +330,12 @@ def main():
     ap.add_argument("--extra-members", type=int, default=8)
     ap.add_argument("--skip-loao", action="store_true",
                     help="reuse fusion weights from the existing checkpoint")
+    ap.add_argument("--fusion", choices=["equal-no-dsp", "stacking"],
+                    default="equal-no-dsp",
+                    help="equal-no-dsp (default): equal standardised-"
+                         "logit weights over lfcc/extra components, "
+                         "DSP excluded (weakest LOAO component); "
+                         "stacking: earlier LOAO stacking weights")
     ap.add_argument("--fusion-json", default=None,
                     help="JSON with precomputed LOAO fusion + oof_metrics "
                          "(from loao_stacking on the same train cache)")
@@ -366,6 +378,19 @@ def main():
         fusion, oof_metrics = loao_stacking(
             lfcc_tr, extra_tr, dsp_tr, ytr, atk_tr, spk_tr)
         print("LOAO fusion", json.dumps(fusion["weights"]), flush=True)
+
+    if args.fusion == "equal-no-dsp":
+        fusion = {**fusion,
+                  "weights": {"lfcc_mlp": 1 / 3, "extra_mlp": 1 / 3,
+                              "extra_logreg": 1 / 3, "dsp_logreg": 0.0},
+                  "bias": 0.0,
+                  "method": "equal standardised-logit weights over "
+                            "lfcc_mlp+extra_mlp+extra_logreg, DSP "
+                            "excluded (LOAO AUC 0.642 vs 0.758-0.922 "
+                            "for the others); logit standardisation "
+                            "from leave-one-attack-out OOF on train; "
+                            "Platt + threshold from dev only"}
+        print("fusion: equal-no-dsp", flush=True)
 
     # --- final components on the full enlarged train set
     hidden_cycle = [128, 64, 256, 128, 64, 256, 128, 128]

@@ -354,25 +354,121 @@ def crop_or_tile(wave, segment, rng=None):
     return wave[start:start + segment].astype(np.float32)
 
 
+def _colored_noise(rng_np, n, color):
+    """White/pink-ish/brown-ish noise via cumulative filtering."""
+    import numpy as np
+
+    noise = rng_np.normal(0.0, 1.0, n).astype(np.float32)
+    if color == "pink":
+        noise = np.convolve(noise, np.ones(8, dtype=np.float32) / 8,
+                            mode="same")
+    elif color == "brown":
+        noise = np.cumsum(noise)
+        noise = noise - np.linspace(noise[0], noise[-1], n)
+    std = float(noise.std()) or 1.0
+    return (noise / std).astype(np.float32)
+
+
 def augment(wave, rng):
-    """Light augmentation: gain, additive noise, short time mask."""
+    """RawBoost-style augmentation for unseen-attack generalisation.
+
+    Gain, white/coloured noise, mu-law codec quantisation, low-pass
+    (downsample-upsample), echo, speed perturbation, clipping,
+    polarity inversion and a short time mask. The point is to stop
+    the network keying on channel/vocoder fingerprints of the known
+    attacks A01-A06, which is what failed to transfer to A07-A19.
+    """
     import numpy as np
 
     wave = wave.copy()
+    rng_np = np.random.default_rng(rng.randrange(2 ** 31))
     if rng.random() < 0.5:  # gain +/-6 dB
         wave *= 10.0 ** (rng.uniform(-6.0, 6.0) / 20.0)
-    if rng.random() < 0.3:  # noise at 10-30 dB SNR
+    if rng.random() < 0.4:  # noise at 5-30 dB SNR, random colour
         rms = float(np.sqrt(np.mean(wave ** 2))) or 1e-4
-        snr_db = rng.uniform(10.0, 30.0)
+        snr_db = rng.uniform(5.0, 30.0)
         noise_std = rms / (10.0 ** (snr_db / 20.0))
-        wave = wave + np.random.default_rng(
-            rng.randrange(2 ** 31)).normal(
-                0.0, noise_std, len(wave)).astype(np.float32)
+        wave = wave + noise_std * _colored_noise(
+            rng_np, len(wave), rng.choice(["white", "pink", "brown"]))
+    if rng.random() < 0.25:  # mu-law codec simulation (8-bit)
+        mu = 255.0
+        companded = np.sign(wave) * np.log1p(mu * np.abs(wave)) \
+            / np.log1p(mu)
+        quantised = np.round(companded * 127.0) / 127.0
+        wave = (np.sign(quantised)
+                * ((1.0 + mu) ** np.abs(quantised) - 1.0) / mu
+                ).astype(np.float32)
+    if rng.random() < 0.25:  # low-pass: downsample then upsample
+        factor = rng.choice([2, 2, 3, 4])
+        down = wave[::factor]
+        wave = np.interp(np.linspace(0, len(down) - 1, len(wave)),
+                         np.arange(len(down)), down).astype(np.float32)
+    if rng.random() < 0.2:  # short echo / room colouration
+        delay = rng.randrange(160, 4800)
+        decay = rng.uniform(0.1, 0.4)
+        echo = np.zeros_like(wave)
+        echo[delay:] = wave[:-delay] * decay
+        wave = wave + echo
+    if rng.random() < 0.3:  # speed perturbation 0.9-1.1x
+        rate = rng.uniform(0.9, 1.1)
+        n_out = max(int(len(wave) / rate), 1)
+        stretched = np.interp(np.linspace(0, len(wave) - 1, n_out),
+                              np.arange(len(wave)), wave)
+        if n_out >= len(wave):
+            wave = stretched[:len(wave)].astype(np.float32)
+        else:
+            wave = np.pad(stretched, (0, len(wave) - n_out),
+                          mode="wrap").astype(np.float32)
+    if rng.random() < 0.15:  # soft clipping
+        limit = rng.uniform(0.5, 0.95)
+        wave = np.clip(wave, -limit, limit)
+    if rng.random() < 0.5:  # polarity inversion (phase invariance)
+        wave = -wave
     if rng.random() < 0.2:  # mask up to 100 ms
         width = rng.randrange(1, 1600)
         start = rng.randrange(max(len(wave) - width, 1))
         wave[start:start + width] = 0.0
     return np.clip(wave, -1.0, 1.0).astype(np.float32)
+
+
+def sampler_weights(rows):
+    """Class-balanced AND attack-balanced sampling weights.
+
+    Bonafide gets half the sampling mass; the spoof half is split
+    equally across attacks, so no single known attack dominates and
+    the model cannot specialise in the easiest vocoder fingerprint.
+    """
+    attacks = sorted({r["attack_id"] for r in rows if r["label"] == 1})
+    counts = Counter((r["label"], r["attack_id"]) for r in rows)
+    n_bon = sum(1 for r in rows if r["label"] == 0)
+    weights = []
+    for r in rows:
+        if r["label"] == 0:
+            weights.append(0.5 / max(n_bon, 1))
+        else:
+            weights.append(0.5 / max(len(attacks), 1)
+                           / counts[(1, r["attack_id"])])
+    return weights
+
+
+def probe_subset(rows, per_class, seed=42):
+    """Deterministic balanced subset, spoof spread across attacks."""
+    rng = random.Random(seed)
+    bon = [r for r in rows if r["label"] == 0]
+    rng.shuffle(bon)
+    by_attack = {}
+    for r in rows:
+        if r["label"] == 1:
+            by_attack.setdefault(r["attack_id"], []).append(r)
+    spoof = []
+    per = max(1, per_class // max(len(by_attack), 1))
+    for attack in sorted(by_attack):
+        lst = by_attack[attack][:]
+        rng.shuffle(lst)
+        spoof += lst[:per]
+    chosen = bon[:per_class] + spoof[:per_class]
+    rng.shuffle(chosen)
+    return chosen
 
 
 class AudioDataset(_Dataset):
@@ -522,8 +618,7 @@ def make_loader(rows, batch_size, train, num_workers, seed):
     sampler = None
     shuffle = False
     if train:
-        counts = Counter(r["label"] for r in rows)
-        weights = [1.0 / counts[r["label"]] for r in rows]
+        weights = sampler_weights(rows)
         sampler = WeightedRandomSampler(
             weights, num_samples=len(rows), replacement=True,
             generator=torch.Generator().manual_seed(seed))
@@ -589,9 +684,36 @@ def train(args, manifests):
     random.seed(args.seed)
     torch.manual_seed(args.seed)
 
+    if args.quick:
+        # Minutes-long generalisation check, not a benchmark: capped
+        # data, few epochs, one known attack held out of training,
+        # unseen-attack probe after every epoch.
+        args.epochs = min(args.epochs, 6)
+        args.max_per_class = args.max_per_class or 2000
+        args.probe_every = args.probe_every or 1
+        print("QUICK MODE: capped subset, "
+              f"{args.epochs} epochs, attack {args.holdout_attack} "
+              "held out of training, unseen-attack probe every epoch. "
+              "Diagnostic only -- not a benchmark result.", flush=True)
     rows = {split: limit_per_class(manifests[split], args.max_per_class,
                                    seed=args.seed)
             for split in SPLITS}
+    holdout_rows, probe_rows = [], []
+    if args.quick:
+        holdout_rows = [r for r in manifests["train"]
+                        if r["attack_id"] == args.holdout_attack]
+        rows["train"] = [r for r in rows["train"]
+                         if r["attack_id"] != args.holdout_attack]
+        holdout_rows = probe_subset(
+            holdout_rows + [r for r in manifests["dev"]
+                            if r["label"] == 0],
+            args.probe_per_class, seed=args.seed)
+    if args.probe_every:
+        probe_rows = probe_subset(manifests["eval"],
+                                  args.probe_per_class, seed=args.seed)
+        print(f"unseen-attack probe: {len(probe_rows)} eval files "
+              "(diagnostic only, never used for selection/threshold)",
+              flush=True)
     for split in SPLITS:
         counts = Counter(r["label"] for r in rows[split])
         print(f"{split}: {len(rows[split])} files "
@@ -610,8 +732,17 @@ def train(args, manifests):
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
         optimizer, T_max=args.epochs)
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
-    criterion = nn.CrossEntropyLoss()
+    criterion = nn.CrossEntropyLoss(label_smoothing=0.05)
 
+    if args.quick:
+        # Never overwrite the real best checkpoint/results with a
+        # capped diagnostic run.
+        ck = Path(args.checkpoint)
+        args.checkpoint = str(ck.with_name(ck.stem + "_quick" + ck.suffix))
+        rs = Path(args.results)
+        args.results = str(rs.with_name(rs.stem + "_quick" + rs.suffix))
+        print(f"quick outputs: {args.checkpoint}, {args.results}",
+              flush=True)
     checkpoint_path = Path(args.checkpoint)
     last_path = checkpoint_path.with_name(
         checkpoint_path.stem + "_last" + checkpoint_path.suffix)
@@ -644,6 +775,10 @@ def train(args, manifests):
         "seed": args.seed,
         "fp16": use_amp,
         "max_per_class": args.max_per_class,
+        "quick": args.quick,
+        "holdout_attack": args.holdout_attack if args.quick else None,
+        "augmentation": "rawboost-style: gain, coloured noise, mu-law codec, low-pass, echo, speed, clipping, polarity, mask",
+        "sampler": "class-balanced and attack-balanced",
         "class_order": ["bonafide", "spoof"],
         "score_meaning": "P(spoof)",
     }
@@ -692,6 +827,28 @@ def train(args, manifests):
             print(f"epoch {epoch + 1}: loss {record['train_loss']:.4f} "
                   f"dev AUC {dev['roc_auc']:.4f} dev EER {dev['eer']:.4f} "
                   f"threshold {dev['threshold']:.4f}", flush=True)
+            if args.probe_every and (epoch + 1) % args.probe_every == 0:
+                for name, probe in (("held-out attack", holdout_rows),
+                                    ("unseen probe", probe_rows)):
+                    if not probe:
+                        continue
+                    p_scores, p_labels = score_rows(
+                        model, probe, device, args.eval_batch_size,
+                        args.num_workers, use_amp)
+                    p = summarise(p_scores, p_labels)
+                    record[f"{name.replace(' ', '_')}_auc"] = p["roc_auc"]
+                    record[f"{name.replace(' ', '_')}_eer"] = p["eer"]
+                    print(f"  {name}: AUC {p['roc_auc']:.4f} "
+                          f"EER {p['eer']:.4f} (diagnostic only)",
+                          flush=True)
+                if (record.get("unseen_probe_eer") is not None
+                        and record["unseen_probe_eer"]
+                        > 3 * max(dev["eer"], 0.01)):
+                    print("  WARNING: unseen-attack EER is far worse "
+                          "than dev EER -- the model is memorising "
+                          "known attacks. A longer run on the same "
+                          "recipe is unlikely to fix generalisation.",
+                          flush=True)
 
             improved = dev["eer"] < best_dev_eer
             if improved:
@@ -731,15 +888,16 @@ def train(args, manifests):
     threshold = eer_with_threshold(dev_scores, dev_labels)["threshold"]
     dev_final = summarise(dev_scores, dev_labels, threshold=threshold)
 
+    eval_rows = probe_rows if args.quick else rows["eval"]
     eval_scores, eval_labels = score_rows(
-        model, rows["eval"], device, args.eval_batch_size,
+        model, eval_rows, device, args.eval_batch_size,
         args.num_workers, use_amp)
     eval_final = summarise(eval_scores, eval_labels, threshold=threshold)
     per_attack = {}
-    attacks = sorted({r["attack_id"] for r in rows["eval"]
+    attacks = sorted({r["attack_id"] for r in eval_rows
                       if r["label"] == 1})
     for attack in attacks:
-        idx = [i for i, r in enumerate(rows["eval"])
+        idx = [i for i, r in enumerate(eval_rows)
                if r["label"] == 0 or r["attack_id"] == attack]
         sub_scores = [eval_scores[i] for i in idx]
         sub_labels = [eval_labels[i] for i in idx]
@@ -763,6 +921,7 @@ def train(args, manifests):
                     "and checkpoint selected on dev only; eval scored "
                     "once with the frozen best-dev checkpoint",
         "limited_smoke_run": bool(args.max_per_class),
+        "quick_diagnostic_run": bool(args.quick),
         "config": config,
         "hardware": {
             "device": str(device),
@@ -825,6 +984,21 @@ def main(argv=None):
     parser.add_argument("--max-per-class", type=int, default=0,
                         help="balanced per-class cap per split "
                              "(smoke runs only; 0 = full official sets)")
+    parser.add_argument("--quick", action="store_true",
+                        help="minutes-long generalisation check: capped "
+                             "data, <=6 epochs, one known attack held "
+                             "out, unseen-attack probe every epoch "
+                             "(diagnostic only, not a benchmark)")
+    parser.add_argument("--holdout-attack", default="A06",
+                        help="known attack held out of training in "
+                             "--quick mode (default: %(default)s)")
+    parser.add_argument("--probe-every", type=int, default=0,
+                        help="score a small unseen-attack eval subset "
+                             "every N epochs, diagnostic only "
+                             "(default: 0 = off, 1 in --quick mode)")
+    parser.add_argument("--probe-per-class", type=int, default=250,
+                        help="probe subset size per class "
+                             "(default: %(default)s)")
     parser.add_argument("--resume", action="store_true",
                         help="resume from checkpoints/audio_gpu_last.pt")
     parser.add_argument("--allow-cpu", action="store_true",

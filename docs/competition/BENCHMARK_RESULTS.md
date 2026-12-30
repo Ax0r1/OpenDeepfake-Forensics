@@ -232,3 +232,45 @@ AASIST/RawNet2/wav2vec, not full official eval, and ~8-10% equal
 error on unseen attacks is not competition-winning. Silence/thirds
 features may partly exploit recording/vocoder artefacts of this
 dataset; cross-dataset validation remains NOT RUN.
+
+## 2026-12-30: fusion fix, CPU experiments, OOD trade-off
+
+Baseline reproduced exactly from the shipped checkpoint on the cached
+seed-42 features: fused AUC 0.9615, EER 0.100; weakest attacks
+A18 (0.777) and A17 (0.828), both voice conversion.
+
+**Kept change:** equal standardised-logit weights over
+LFCC-MLP + extra-MLP + extra-logreg, DSP component excluded. The
+rationale was fixed from train/dev evidence only: DSP was by far the
+weakest leave-one-attack-out component (AUC 0.642 vs 0.758-0.922),
+and LOAO stacking weights over-trusted LFCC, which collapses on
+A12/A13. Platt calibration and threshold refit on dev only.
+Result on the identical eval subset: **AUC 0.972, EER 0.081**,
+balanced accuracy at the dev threshold 0.855 (was 0.801), worst
+attack A17 0.849 / A18 0.852 (was 0.828 / 0.777).
+
+Experiments run and **not kept** (selection by LOAO on train + dev,
+eval for reporting; full table in
+`benchmarks/asvspoof2019_la_lfcc_results.json`): gradient boosting,
+ExtraTrees, logistic regression at several strengths, LDA/ridge
+(both collapse on unseen families despite strong LOAO), and
+stronger feature-noise augmentation of the extra-MLP (LOAO and eval
+both slightly worse). Note LOAO ranking anti-correlates with
+unseen-family eval for several methods here, so LOAO alone is not a
+reliable selector — another reason for equal-weight fusion.
+
+OOD / inconclusive trade-off (two thresholds from dev quantiles,
+equal-weight score, eval subset): marking 14.4% inconclusive gives
+decided-sample error 0.082; 24.7% inconclusive -> 0.052; 30.3% ->
+0.039 (vs 0.144 at the dev threshold with no rejection). Rejecting
+by component disagreement: 28.8% inconclusive -> decided error
+0.057; 48.1% -> 0.023. Unknown deepfakes can therefore be routed to
+INCONCLUSIVE instead of authentic, at a measured coverage cost.
+
+GPU note: a full RawNetLite run on an RTX 3060 Laptop reached dev
+EER 0.016 but unseen-attack EER 0.193 / AUC 0.885 (full official
+eval, operator-run; checkpoint not in this repo). It does **not**
+replace the LFCC ensemble. `train_audio_gpu.py --quick` now probes
+held-out/unseen attacks within minutes, and
+`scripts/ensemble_audio.py` fuses both scores with the weight chosen
+on dev only.
