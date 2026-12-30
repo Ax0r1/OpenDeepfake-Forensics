@@ -1,4 +1,4 @@
-import csv, json, shutil, subprocess, sys, tempfile, unittest
+import base64, csv, hashlib, json, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -17,6 +17,32 @@ SAMPLE = ROOT / "samples" / "face_sample"
 
 def sample_rows():
     return list(csv.DictReader((SAMPLE / "manifest.csv").open()))
+
+
+_sample_paths = {}
+_sample_tmp = None
+
+
+def sample_image(row):
+    """Path to a sample image, decoding the base64 bundle when the
+    JPEG files are absent (text-only repository pushes)."""
+    global _sample_tmp
+    rel = row["path"]
+    if rel in _sample_paths:
+        return _sample_paths[rel]
+    path = SAMPLE / rel
+    if not path.is_file():
+        bundle = json.loads(
+            (SAMPLE / "sample_images.json").read_text(encoding="utf-8"))["images"]
+        entry = bundle[rel]
+        data = base64.b64decode(entry["base64"])
+        assert hashlib.sha256(data).hexdigest() == entry["sha256"]
+        if _sample_tmp is None:
+            _sample_tmp = tempfile.TemporaryDirectory(prefix="odf-test-sample-")
+        path = Path(_sample_tmp.name) / Path(rel).name
+        path.write_bytes(data)
+    _sample_paths[rel] = path
+    return path
 
 
 class TestFaceFrontEnd(unittest.TestCase):
@@ -49,7 +75,7 @@ class TestFaceFrontEnd(unittest.TestCase):
         rows = sample_rows()
         real = [r for r in rows if r["label"] == "0"][0]
         from opendeepfake.face_forensics import load_rgb
-        rgb = load_rgb(SAMPLE / real["path"])
+        rgb = load_rgb(sample_image(real))
         loc = localise_face(rgb)
         self.assertIsNotNone(loc)
         x0, y0, x1, y1 = loc["box"]
@@ -86,7 +112,7 @@ class TestFaceCheckpoint(unittest.TestCase):
         self.assertLessEqual(len(rows), 60)
         scored = 0
         for r in rows:
-            res = analyze_image(SAMPLE / r["path"])
+            res = analyze_image(sample_image(r))
             face = res.evidence.get("face_model") or {}
             if face.get("score") is not None:
                 scored += 1
@@ -155,7 +181,7 @@ class TestFaceQuick(unittest.TestCase):
                 (root / name).mkdir(parents=True)
                 sel = [r for r in rows if int(r["label"]) == label][:6]
                 for i, r in enumerate(sel):
-                    shutil.copy(SAMPLE / r["path"], root / name / f"{name}_{i}.jpg")
+                    shutil.copy(sample_image(r), root / name / f"{name}_{i}.jpg")
             out = Path(td) / "results.json"
             r = self.run_quick("--data", str(root), "--out", str(out))
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

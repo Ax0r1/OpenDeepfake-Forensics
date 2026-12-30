@@ -11,7 +11,10 @@ What it does, in order:
    it evaluates the bundled face checkpoint on it: frames are sampled
    per video, faces localised, canonical 256x256 crops scored, and
    per-video metrics reported (headline) with bootstrap CI and
-   per-method AUC. FaceForensics++ is split 60/20/20 by source video
+   per-method AUC. The default licensed run is strictly bounded:
+   at most 60 videos x 12 frames (720 frames scored), a few minutes
+   on CPU, never a full-dataset scan; only an explicit --full flag
+   lifts the cap. FaceForensics++ is split 60/20/20 by source video
    (the train partition is counted but never trained on here; the
    headline is the eval partition at the frozen checkpoint
    threshold). Celeb-DF is treated as sealed eval-only: no training,
@@ -380,6 +383,12 @@ def run_licensed(root, ck, args, started):
         return 2, None
     thr = ck.get("dev_threshold") or 0.5
     log(f"Licensed dataset: {root}  layout={layout}  items={len(items)}")
+    if not args.full:
+        log(f"Bounded quick check: at most {args.max_videos} videos x "
+            f"{args.frames_per_video} frames "
+            f"({args.max_videos * args.frames_per_video} frames scored) - "
+            f"a few minutes on CPU, never a full-dataset scan. "
+            f"Use --full only if you explicitly want everything.")
     log(f"Checkpoint: {ck.get('model')}  frozen dev_threshold={thr}")
     if layout == "celeb-df":
         log("Celeb-DF is sealed eval-only here: no training, no threshold tuning.")
@@ -468,9 +477,11 @@ def main(argv=None):
                     help="licensed dataset folder (FaceForensics++/Celeb-DF/generic)")
     ap.add_argument("--sample", action="store_true",
                     help="force the bundled held-out sample mode")
-    ap.add_argument("--max-videos", type=int, default=160,
-                    help="cap dev+eval items in licensed mode (default 160)")
-    ap.add_argument("--frames-per-video", type=int, default=24)
+    ap.add_argument("--max-videos", type=int, default=60,
+                    help="cap dev+eval items in licensed mode (default 60, "
+                         "strictly bounded quick check)")
+    ap.add_argument("--frames-per-video", type=int, default=12,
+                    help="frames scored per video (default 12)")
     ap.add_argument("--full", action="store_true", help="no item cap")
     ap.add_argument("--out", default=None, help="results JSON path")
     ap.add_argument("--no-write", action="store_true", help="do not write results")
