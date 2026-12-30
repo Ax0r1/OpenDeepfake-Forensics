@@ -1,0 +1,28 @@
+{
+  "calibration": "video pooled face score, dev-identity simulation",
+  "pooling": "shipped_trimmed_logit",
+  "pooling_dev_auc": {
+    "shipped_trimmed_logit": 0.7422,
+    "mean_prob": 0.7384,
+    "median": 0.7284,
+    "q75": 0.7309,
+    "trimmed_mean_prob": 0.7347
+  },
+  "platt_a": 0.695076,
+  "platt_b": -0.330336,
+  "dev_n": 66,
+  "dev_families": [
+    "blend_video",
+    "morph_anim",
+    "real",
+    "splice_video"
+  ],
+  "dev_auc_raw": 0.7512,
+  "dev_auc_calibrated": 0.7422,
+  "dev_eer_calibrated": 0.3066,
+  "dev_real_fp_at_0.5_raw": "8/18",
+  "dev_real_fp_at_0.5_calibrated": "4/17",
+  "provenance": "DEV FRLL identities (18) disjoint from bundled sample identities and face training; same simulation protocol as scripts/video_quick.py; synthetic family absent.",
+  "limits": "Simulation calibration; not Celeb-DF/FaceForensics++ proof. Recalibrate on licensed video when available.",
+  "runtime_s": 116.9
+}

@@ -17,7 +17,7 @@ calibration utilities and limits.
 """
 from __future__ import annotations
 import os, tempfile
-from ..av_sync_channel import (METHOD_DSP, analyze_series,
+from ..av_sync_channel import (METHOD_DSP, analyze_series, load_av_calibration,
                                mouth_motion_series, syncnet_status)
 from ..common import ModuleResult
 from .audio import decode_wav
@@ -44,7 +44,8 @@ def analyze_av(path) -> ModuleResult:
         # aligns to frame i after prepending one zero.
         motion = mouth_motion_series(grays)
         motion = np.concatenate([[0.0], motion])
-        r = analyze_series(samples, sr, motion, fps=FPS)
+        r = analyze_series(samples, sr, motion, fps=FPS,
+                           calibration=load_av_calibration())
         evidence = dict(r["evidence"])
         evidence["trained_sync"] = syncnet_status(
             os.environ.get("OPENDEEPFAKE_SYNCNET_CHECKPOINT"))

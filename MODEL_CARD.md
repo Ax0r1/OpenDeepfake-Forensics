@@ -65,3 +65,15 @@ docs/competition/FACE_EXPERIMENT_LOG.md. One-command check:
 `python scripts\face_quick.py` (bundled held-out sample, or the
 operator's licensed FaceForensics++/Celeb-DF folder when present;
 Celeb-DF is sealed eval-only there).
+
+Video path: per-frame face scores are pooled and mapped through a
+dev-identity simulation calibration
+(`checkpoints/video_calibration.json`, fitted by
+`scripts/calibrate_video.py`). On the bundled held-out simulation
+benchmark (`scripts/video_quick.py`, 60 clips, 4 manipulation
+families, CRF/resolution degradation) video AUC is 0.655
+(morph-animated 0.833, blend 0.556) — animation/compression shifts
+genuine faces toward fake, so still-face numbers do not transfer.
+Simulation only, not face-swap video proof. AV lip-sync scores use
+a constructed-clip calibration (`checkpoints/av_calibration.json`,
+offset detection only, not deepfake detection).

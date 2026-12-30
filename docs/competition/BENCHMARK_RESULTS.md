@@ -485,3 +485,53 @@ limited by the skin-cascade localiser; compression, profile pose
 and occlusion are untested at scale. FaceForensics++/Celeb-DF
 per-video benchmark: **NOT RUN** (needs licensed data; the
 one-command runner is `scripts/face_quick.py`).
+
+## Video simulation benchmark + AV calibration (2026-12-30)
+
+No licensed video dataset was used. `scripts/video_quick.py` builds
+60 short clips from the bundled held-out CC-licensed still faces
+(identities excluded from face training/selection): 12 real controls
+and 48 manipulated clips across **four families** — animated
+diffusion morphs, animated synthetic faces, cross-identity
+centre-face alpha blend with temporal flicker, and cross-identity
+hard splice. Real controls receive identical pan/zoom animation;
+H.264 CRF 18/28/38 and 256/512 px rotate across clips. Clips are
+scored through the real video path (`analyze_video`, 2 fps). This is
+**simulation, not Celeb-DF/FaceForensics++ and not real face-swap
+proof**; its breadth (multiple families, each also reported alone as
+a leave-one-family-out view, compression/resolution degradation,
+inconclusive behaviour) is the protocol claim, not data equivalence.
+
+Results (`benchmarks/video_sim_results.json`, ~2 min CPU, no
+download): overall AUC **0.655**, EER **0.417**; morph-animated AUC
+0.833, synthetic-animated 0.632, splice 0.597, blend 0.556.
+Degradation: CRF18 AUC 0.734 -> CRF38 0.594; 512 px 0.722 vs
+256 px 0.597. Face coverage 0.87. Inconclusive band 0.40-0.60:
+36.7% inconclusive, decided-sample error 0.211 vs 0.300 overall
+(coverage cost stated; decided error is not overall error).
+
+Finding: animation + H.264 compression shifts genuine faces toward
+"fake" (heavy compression worst: real mean score 0.90 at CRF38/256px
+in diagnosis), so the still-face strength does not transfer to
+video. A dev-identity simulation calibration
+(`scripts/calibrate_video.py`, 18 DEV FRLL identities disjoint from
+the sample and from training, synthetic family absent;
+`checkpoints/video_calibration.json`) is now applied in the video
+path: dev real false positives at 0.5 fell 8/18 -> 4/17, held-out
+sample AUC 0.644 -> 0.655 and real FP 9/12 -> 8/12. Pooling variants
+(median/q75/mean) and temporal/quality features were measured and
+did not pass dev selection. Remaining gap vs a real Celeb-DF proof:
+real face-swap motion, speech, pose and scene variation are absent;
+the licensed benchmark (`scripts/face_quick.py` with the operator's
+folder) is still required and Celeb-DF remains sealed eval-only.
+
+AV lip-sync calibration on constructed clips (mouth-ROI darkening
+synced to speech-burst audio, 8 clips, genuine vs shifts
+0.24/0.40/-0.24 s, silence trimmed identically):
+`checkpoints/av_calibration.json` fitted, raw-score AUC 1.0 on
+constructed data; offset recovery 0 -> 0.019 s, 0.12 -> 0.137,
+0.24 -> 0.255, 0.40 -> 0.427, -0.24 -> -0.210; 0.8 s leading
+silence still IN_SYNC at offset 0.019 s (trim verified). This
+calibrates offset detection on constructed clips only — not real
+speech and not deepfake detection; licensed real-clip calibration
+is still required.

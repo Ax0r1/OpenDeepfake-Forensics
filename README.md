@@ -295,6 +295,21 @@ tuning). Results go to `benchmarks/face_quick_results.json`
 (existing files are never overwritten); failures exit non-zero
 and write nothing.
 
+
+### Check the video path on your machine (one command)
+
+```powershell
+python scripts\video_quick.py
+```
+
+Builds a 60-clip simulation benchmark from the bundled held-out
+face sample (4 manipulation families, compression/resolution
+degradation, inconclusive band) plus constructed-clip AV lip-sync
+calibration, and scores it through the real video path. CPU only,
+no download, about 2 minutes. Simulation only — not
+Celeb-DF/FaceForensics++ face-swap proof; see
+[docs/competition/BENCHMARK_RESULTS.md](docs/competition/BENCHMARK_RESULTS.md).
+
 Real-data benchmarks have been run: ASVspoof 2019 LA subsample
 (official partitions, unseen eval attacks, identical seed-42 eval
 set) - integrated LFCC + CQCC-like extra + prosody/physiology (phys)

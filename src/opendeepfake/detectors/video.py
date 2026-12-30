@@ -11,13 +11,44 @@ confidence and says so; it never reports an authentic verdict from
 missing face evidence.
 """
 from __future__ import annotations
-import json, math, shutil, subprocess, tempfile
+import json, math, os, shutil, subprocess, tempfile
 from pathlib import Path
 from ..common import ModuleResult, clamp, sigmoid
 from ..security import MAX_VIDEO_SECONDS
 from .image import analyze_image
 
-METHOD = "frame+face-pool+temporal-v2"
+METHOD = "frame+face-pool+temporal-v3"
+_CAL_CACHE = {}
+
+
+def load_video_calibration():
+    """Dev-fitted video calibration (checkpoints/video_calibration.json).
+
+    Fitted by scripts/calibrate_video.py on dev-identity simulated
+    video, disjoint from the bundled held-out sample. Returns None
+    (uncalibrated pooling) when absent/disabled/invalid — never
+    fabricates a calibration.
+    """
+    env = os.environ.get("ODF_VIDEO_CALIBRATION")
+    if env == "off":
+        return None
+    here = Path(__file__).resolve()
+    candidates = [Path(env)] if env else [
+        here.parents[3] / "checkpoints" / "video_calibration.json",
+        Path.cwd() / "checkpoints" / "video_calibration.json"]
+    for c in candidates:
+        if c.is_file():
+            key = (str(c), c.stat().st_mtime_ns)
+            if key not in _CAL_CACHE:
+                try:
+                    cal = json.loads(c.read_text())
+                    assert cal["pooling"] in POOL_METHODS
+                    float(cal["platt_a"]); float(cal["platt_b"])
+                except Exception:
+                    return None
+                _CAL_CACHE.clear(); _CAL_CACHE[key] = cal
+            return _CAL_CACHE[key]
+    return None
 
 
 def probe(path):
@@ -98,17 +129,32 @@ def _logit(p):
     return math.log(p / (1 - p))
 
 
-def pool_face_scores(face_scores):
-    """Trimmed-mean logit pooling of per-frame calibrated face scores.
+POOL_METHODS = ("shipped_trimmed_logit", "mean_prob", "median", "q75",
+                "trimmed_mean_prob")
 
-    Trimming (10% each tail when >=10 frames) keeps one bad frame
-    (scene cut, occlusion) from dominating; logit pooling keeps a
-    consistently suspicious face suspicious instead of averaging it
-    toward the midpoint.
+
+def pool_face_scores(face_scores, method="shipped_trimmed_logit"):
+    """Pool per-frame calibrated face scores.
+
+    Default trimmed-mean logit pooling: trimming (10% each tail when
+    >=10 frames) keeps one bad frame (scene cut, occlusion) from
+    dominating. Other methods exist for the dev-fitted video
+    calibration (scripts/calibrate_video.py) to select among.
     """
     if not face_scores:
         return None
-    logits = sorted(_logit(s) for s in face_scores)
+    s = sorted(face_scores)
+    if method == "mean_prob":
+        return sum(s) / len(s)
+    if method == "median":
+        n = len(s)
+        return s[n // 2] if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2
+    if method == "q75":
+        return s[min(len(s) - 1, int(round(0.75 * (len(s) - 1))))]
+    if method == "trimmed_mean_prob":
+        t = s[1:-1] if len(s) > 2 else s
+        return sum(t) / len(t)
+    logits = sorted(_logit(v) for v in face_scores)
     if len(logits) >= 10:
         k = int(len(logits) * 0.1)
         logits = logits[k:len(logits) - k] or logits
@@ -158,7 +204,13 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
             temporal_term = clamp((flicker - 0.8) / 1.5)
             face_scores = [f["face_score"] for f in per_frame
                            if f["face_score"] is not None]
-            pooled_face = pool_face_scores(face_scores)
+            calibration = load_video_calibration()
+            pool_method = calibration["pooling"] if calibration else "shipped_trimmed_logit"
+            pooled_face = pool_face_scores(face_scores, pool_method)
+            pooled_raw = pooled_face
+            if calibration and pooled_face is not None:
+                pooled_face = sigmoid(calibration["platt_a"] * _logit(pooled_face)
+                                      + calibration["platt_b"])
             face_coverage = len(face_scores) / len(per_frame)
             if pooled_face is not None and (len(face_scores) >= 3 or face_coverage >= 0.5):
                 # Flicker only raises the pooled face score; it must not
@@ -204,6 +256,11 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
                         "face_coverage": round(face_coverage, 4),
                         "pooled_face_score": (round(pooled_face, 4)
                                               if pooled_face is not None else None),
+                        "pooled_face_score_raw": (round(pooled_raw, 4)
+                                                  if pooled_raw is not None else None),
+                        "video_calibration": ("DEV_SIMULATION_FITTED" if calibration
+                                              else "UNCALIBRATED"),
+                        "pooling": pool_method,
                         "temporal_flicker": round(flicker, 4),
                         "suspicious_frames": suspicious,
                         "suspicious_intervals": intervals}

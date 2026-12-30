@@ -28,9 +28,11 @@ non-research use or redistribution).
 from __future__ import annotations
 
 import hashlib
+import json
 import math
 import os
 from dataclasses import dataclass, asdict
+from pathlib import Path
 
 import numpy as np
 
@@ -47,6 +49,34 @@ MIN_VOICED_FRACTION = 0.12
 MIN_PROMINENCE_CORR = 0.15   # best-lag corr minus median corr (DSP backend)
 MIN_BEST_CORR = 0.20
 INCONCLUSIVE_P_BAND = (0.35, 0.65)  # calibrated probability band
+
+
+def load_av_calibration():
+    """Constructed-clip calibration (checkpoints/av_calibration.json).
+
+    Fitted by scripts/video_quick.py on constructed mouth-motion/audio
+    clips, genuine vs time-shifted. Calibrates offset detection only,
+    not deepfake detection; real-clip recalibration still required.
+    Returns None when absent/disabled/invalid.
+    """
+    env = os.environ.get("ODF_AV_CALIBRATION")
+    if env == "off":
+        return None
+    here = Path(__file__).resolve()
+    candidates = [Path(env)] if env else [
+        here.parents[2] / "checkpoints" / "av_calibration.json",
+        Path.cwd() / "checkpoints" / "av_calibration.json"]
+    for c in candidates:
+        if c.is_file():
+            try:
+                cal = json.loads(c.read_text())
+                if cal.get("status") != "FITTED":
+                    return None
+                float(cal["platt_a"]); float(cal["platt_b"])
+                return cal
+            except Exception:
+                return None
+    return None
 
 
 def _clamp(x, lo=0.0, hi=1.0):
