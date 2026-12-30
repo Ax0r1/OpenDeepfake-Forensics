@@ -6,6 +6,7 @@ checkpoints/*.pt
 checkpoints/*.pth
 datasets/*
 !datasets/README.md
+data/
 artifacts/*
 !artifacts/.gitkeep
 *.egg-info/

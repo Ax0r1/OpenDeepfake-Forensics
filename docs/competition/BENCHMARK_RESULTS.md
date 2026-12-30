@@ -121,7 +121,7 @@ deterministic stratified seed-42 split was drawn from its train pool
 (train 2,000/class, dev 500/class, test 1,000/class, disjoint by
 filename; no grouping metadata, so near-duplicate leakage cannot be
 ruled out). Systems: (1) shipped image heuristic, frozen, threshold
-0.5; (2) logistic regression trained here on 49 forensic/frequency
+0.5; (2) logistic regression trained here on 47 forensic/frequency
 features (noise/ELA/FFT/DCT bands, gradients, colour), Platt-calibrated
 on dev, threshold from the dev EER point. Checkpoint:
 `checkpoints/image_cifake_logreg.json` (SHA-256
@@ -274,3 +274,126 @@ replace the LFCC ensemble. `train_audio_gpu.py --quick` now probes
 held-out/unseen attacks within minutes, and
 `scripts/ensemble_audio.py` fuses both scores with the weight chosen
 on dev only.
+
+## 2026-12-30 (later): phys front end, enlarged-train and mixup experiments
+
+Three parallel experiment tracks, selection by train leave-one-attack-out
+(LOAO) + dev only, eval (same seed-42 subset, n=994, unseen attacks
+A07-A19) reported once per kept candidate:
+
+**Kept: prosody/physiology front end.** A new 204-d utterance-pooled
+front end (`phys_pooled`: F0/jitter/shimmer/HNR, harmonic structure,
+LPC residual dynamics, spectral-shape percentiles, fine high-frequency
+band ratios, pause/breath/envelope statistics) with a 4-member MLP
+ensemble. LOAO fused AUC for lfcc+extra_mlp+phys_mlp was 0.9023 vs
+0.8879 for the previous lfcc+extra_mlp+extra_logreg set, so the phys
+component replaced extra_logreg (equal standardised-logit weights,
+Platt + threshold refit on dev only). Eval: **AUC 0.976, EER 0.072**
+(was 0.972 / 0.081); weakest attacks remain the voice-conversion pair
+A18 0.842 / A17 0.850, all others >= 0.996. Caveat: one 994-sample
+eval subset (38 spoof/attack); LOAO-to-eval transfer was noisy for
+other candidates (the LOAO-best lfcc+phys pair was eval-worse,
+0.962 / 0.092), so validate on a larger eval before treating the gain
+as settled. Overall unseen-attack error is still ~7%, not under 4%;
+the inconclusive trade-off above (30.3% inconclusive -> 0.039
+decided-sample error) is a coverage trade-off, not overall EER.
+
+**Not kept:** (1) Full official train partition (25,380 rows, all
+3,800 spoof/attack fetched and extracted) with mixup components:
+eval AUC 0.973, EER 0.086 — no improvement. (2) Strong mixup
+(alpha up to 8) on concatenated LFCC+extra features: large LOAO gains
+(VC folds 0.859 -> 0.977 AUC) that did not transfer to eval
+(best fusion 0.958 / 0.118; single concat ensemble 0.969 / 0.090,
+A17 improved to 0.936 but A18 fell to 0.773). (3) RBF-SVM, GMM, QDA,
+kNN, shrinkage LDA on pooled features: all LOAO-weaker. (4) Waveform
+augmentation (noise/codec/low-pass/reverb) with extra-feature
+re-extraction: LOAO and dev both worse — channel augmentation appears
+to destroy the artefacts the extra front end keys on.
+
+## Face still-image model — open-licence data (2026-12-30, CPU)
+
+First trained face model in the shipped image/video path
+(`src/opendeepfake/face_forensics.py`,
+`checkpoints/face_open_ensemble.json`, SHA-256
+`099f2359a66e830ce2bce6c380f388388fd3e6f30614ad0b26f9519558f9817e`,
+768 KB). Reproduce with `python scripts/train_face_open.py`
+(data in gitignored `data/face_open`, licences in its LICENCE.md;
+experiment log: `docs/competition/FACE_EXPERIMENT_LOG.md`;
+machine-readable: `benchmarks/face_open_results.json`).
+
+Data (open licences only, no gate bypass, no media uploaded):
+FRLL real 204 (CC BY 4.0), FairFace real 900 (CC BY 4.0), FFHQ-CC
+real 150 (per-photo CC-BY/PDM/CC0), DiM-FRLL diffusion morphs 900
+(6 algorithms x 150 identity pairs, CC BY-SA 4.0), Syn-Vis-v0
+synthetic headshots 200 (CC0, female-only CGI). Self-generated
+local manipulations were generated from train-split reals only
+(down-weighted); downloaded self-generated images with unknown
+source identity were not trained on. **No FaceForensics++ /
+Celeb-DF data was used or benchmarked** — that video benchmark
+still needs the operator's licensed download (one command:
+`python scripts\face_quick.py`, see README).
+
+Protocol: identity-disjoint splits (12 FRLL identities + 15 Syn-Vis
+images reserved for the bundled sample, excluded from training and
+selection; remaining FRLL identities 54/18/18 train/dev/eval,
+partition optimised on the morph pair graph only; cross-split
+morph pairs excluded). Skin-cascade localisation with eye-pair
+verification and an explicit gate; only gate-passing faces are
+scored (coverage below). 316-d region forensic features minus
+localisation descriptors (310-d), NumPy MLP ensemble (two-resolution:
+half the members also train on 256 px whole-image copies) +
+logistic regression, equal standardised-logit fusion, Platt +
+threshold (0.5308) from dev only, protocol-balanced over native
+and downscaled dev copies. Selection by dev +
+leave-one-manipulation/stratum-out; eval identities never trained
+on. Note: the eval img256 diagnostic was consulted during the
+resolution-robustness fix, so treat eval as a reporting set, not a
+pristine sealed set, for that diagnostic.
+
+Eval results (identity-disjoint, per protocol — pooled accuracy is
+domain-confounded and is not quoted):
+
+| Protocol (eval) | n (fake/real) | ROC-AUC [95% CI] | EER | Bal. acc. @ dev thr |
+|---|---|---|---|---|
+| Morph: FRLL real vs DiM morphs | 209 (173/36) | **0.988** [0.977, 0.998] | 0.057 | 0.928 |
+| Synthetic: FairFace/FFHQ-CC real vs Syn-Vis | 165 (17/148) | **0.960** [0.891, 1.000] | 0.116 | 0.902 |
+| Own local manipulations vs real | 345 (161/184) | 0.904 [0.871, 0.933] | 0.162 | 0.753 |
+| Augmented copies (JPEG/resize/blur/downscale) | 727 (370/357) | 0.993 [0.989, 0.997] | 0.034 | 0.966 |
+| Whole image downscaled to 256 px | 372 (185/187) | 0.983 [0.969, 0.993] | 0.059 | 0.941 |
+
+Per morph algorithm AUC (eval, vs FRLL real): dim_a 0.986,
+dim_c 0.995, fast_dim 1.000, fast_dim_ode 0.989, greedy_dim 0.970
+(weakest; only 0.517 above the dev threshold), greedy_dim_s 0.990.
+Leave-one-algorithm-out (dev, logreg) mean AUC 0.955, greedy_dim
+0.803 — unseen morph algorithms are harder than seen ones.
+Leave-one-stratum-out: without morph training, morph AUC is ~0.52
+(chance); without Syn-Vis training, synvis AUC 0.71-0.83. The
+model does **not** generalise to a wholly unseen manipulation
+family from other families alone.
+
+Gate coverage (eval): FRLL/morphs 100% (greedy_dim_s 28/29),
+FFHQ-CC 27/29, FairFace 121/182 (66%), Syn-Vis 17/35 (49% — CGI
+faces often fail eye verification). Unscored faces return no
+score and fall back to heuristic evidence at lower confidence,
+never an authentic verdict.
+
+Baseline on identical eval protocols: the previous shipped image
+heuristic scores morph AUC **0.113** (anti-correlated) and synvis
+AUC 0.824; there was previously no face model at all (CIFAKE
+heuristic AUC 0.657 was on 32x32 non-face images). Bundled
+held-out sample (`samples/face_sample`, 57 images, 256 px):
+coverage 50/57, morph AUC 0.905, synthetic AUC 0.900, but only
+9/21 downscaled FRLL reals fall below the dev threshold — the
+256 px operating point for studio portraits is a known weakness,
+reported rather than hidden. Inconclusive band from dev
+[0.499, 0.605]: 1.6% of eval inconclusive, decided error 0.079
+vs 0.083 with no rejection (small gain; the band is narrow
+because dev scores are polarised).
+
+Honest limits: still faces only; morph/synthetic/local-edit
+evidence is not face-swap video proof; Syn-Vis is semi-realistic
+CGI with only 17 scored eval fakes; FairFace/Syn-Vis coverage is
+limited by the skin-cascade localiser; compression, profile pose
+and occlusion are untested at scale. FaceForensics++/Celeb-DF
+per-video benchmark: **NOT RUN** (needs licensed data; the
+one-command runner is `scripts/face_quick.py`).

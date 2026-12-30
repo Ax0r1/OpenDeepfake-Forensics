@@ -98,7 +98,12 @@ def fuse(modules: dict) -> dict:
         # Calibration applies to the FINAL reported score: the calibrated
         # learned output IS the final score. Weighted fusion is diagnostic
         # only and must not be blended in after calibration.
-        score=clamp(calibrated)
+        # Exception: a single available module. The synthetic-fixture
+        # fusion calibration is badly biased there (image score 0.3 ->
+        # calibrated 0.74), which would override a trained module's own
+        # dev calibration; pass the module score through unchanged and
+        # keep learned/calibrated as diagnostics only.
+        score=clamp(calibrated) if len(avail)>1 else clamp(weighted)
     else:
         score=clamp(weighted)
     scores=[v["score"] for v in avail.values()]
@@ -124,7 +129,7 @@ def fuse(modules: dict) -> dict:
             "fusion_model":{"trained_on":model.get("trained_on"),"feature_schema_version":FEATURE_SCHEMA_VERSION,"checkpoint_valid":_ok,
                             "calibration":(model.get("calibration") or {}).get("method")},
             "calibration_status":"CALIBRATED_ON_SYNTHETIC_ONLY" if calibrated is not None else "UNCALIBRATED",
-            "final_score_is_calibrated_output": calibrated is not None,
+            "final_score_is_calibrated_output": calibrated is not None and len(avail)>1,
             "note":"Diagnostic evidence score, not a real-world probability and not proof."}
 
 def calibrate(scores,labels):

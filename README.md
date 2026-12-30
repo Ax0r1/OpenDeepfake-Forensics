@@ -13,7 +13,7 @@
   <a href="https://github.com/Ax0r1/OpenDeepfake-Forensics/actions"><img alt="CI" src="https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white"></a>
   <img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-blue">
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white">
-  <img alt="Tests 88" src="https://img.shields.io/badge/tests-88%20passing-brightgreen">
+  <img alt="Tests 112" src="https://img.shields.io/badge/tests-112%20passing-brightgreen">
   <img alt="Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-green">
   <img alt="Local first" src="https://img.shields.io/badge/processing-local--first-purple">
 </p>
@@ -100,8 +100,8 @@ troubleshooting: [docs/competition/DEMO.md](docs/competition/DEMO.md).
 
 | Module | What it examines | Evidence produced |
 |---|---|---|
-| **Image** | Noise-residual consistency, error-level analysis, FFT high-frequency ratio, JPEG blockiness, channel correlation, face-region consistency | Image score, suspicious-region heatmap |
-| **Video** | Resource-aware frame sampling, per-frame analysis, temporal flicker, face/track consistency | Suspicious frames and time intervals mapped to the original timeline |
+| **Image** | Trained face-manipulation model (skin-cascade localisation + region forensic features, openly licensed still faces) when a face passes the gate, plus noise/ELA/FFT/blockiness heuristic evidence | Face score or heuristic fallback, suspicious-region heatmap |
+| **Video** | PNG frame sampling (native res. capped 960 px, OpenCV fallback without ffmpeg), per-frame face model with pooled face-logit aggregation, temporal flicker | Pooled face score, suspicious frames/intervals on the original timeline |
 | **Audio** | Voice activity, spectral flatness/centroid, mel-filterbank dynamics, pitch jitter | Suspicious audio intervals, waveform/spectrogram data |
 | **Audio-visual** | Audio envelope vs. visual motion-energy lag correlation | Synchronisation score with dubbing/delay caveats |
 | **Provenance** | SHA-256, EXIF/XMP/container metadata, C2PA/JUMBF credential markers | Independent provenance status — absence of C2PA is never treated as manipulation |
@@ -273,16 +273,45 @@ To fuse the LFCC ensemble score with the GPU checkpoint score
 ```powershell
 python scripts/ensemble_audio.py --data data\asvspoof2019\LA
 ```
+### Check the face model on your machine (one command)
+
+From the repository root in PowerShell (CPU only, no GPU, no
+download, a few seconds on the bundled sample):
+
+```powershell
+python scripts\face_quick.py
+```
+
+With no dataset present it evaluates the bundled held-out sample
+(`samples/face_sample`, 57 openly licensed still faces whose
+identities were excluded from training) and prints per-protocol
+AUC/EER/accuracy, coverage and runtime. If FaceForensics++ is at
+`data\faceforensics++` or Celeb-DF at `data\celeb-df` (or pass
+`--data PATH`), it instead benchmarks the bundled checkpoint on
+that licensed data: per-video headline metrics with bootstrap CI
+and per-method AUC, FaceForensics++ split 60/20/20 by source
+video, Celeb-DF sealed eval-only (never trained on, no threshold
+tuning). Results go to `benchmarks/face_quick_results.json`
+(existing files are never overwritten); failures exit non-zero
+and write nothing.
+
 Real-data benchmarks have been run: ASVspoof 2019 LA subsample
 (official partitions, unseen eval attacks, identical seed-42 eval
-set) - integrated LFCC + CQCC-like extra-front-end MLP ensembles with
-equal-weight fusion ROC-AUC 0.972, EER 0.081 (extra-front-end MLP
-alone 0.978 / 0.077; previous stacking fusion 0.961 / 0.100); DSP logistic regression alone 0.831 / 0.238; shipped
+set) - integrated LFCC + CQCC-like extra + prosody/physiology (phys)
+front-end MLP ensembles with equal-weight fusion ROC-AUC 0.976,
+EER 0.072 (previous component set 0.972 / 0.081; extra-front-end MLP
+alone 0.978 / 0.077; earlier stacking fusion 0.961 / 0.100); DSP logistic regression alone 0.831 / 0.238; shipped
 heuristic AUC 0.517 (chance level). Image pipeline: CIFAKE
 (32x32 AI-generated vs real, MIT-stated, **not face deepfake**)
 forensic/frequency logistic regression test ROC-AUC 0.955,
 EER 0.109; shipped image heuristic AUC 0.657, chance-level at its
 0.5 threshold; blur/downscale robustness collapse documented.
+Face still-image model (open-licence data, identity-disjoint
+eval): morph AUC 0.988/EER 0.057, synthetic-headshot AUC
+0.960/EER 0.116, local-manipulation AUC 0.904, 256 px diagnostic
+AUC 0.983; previous image heuristic on the same morph protocol
+AUC 0.113. Not a FaceForensics++/Celeb-DF face-swap video
+benchmark (not run; needs licensed data).
 See [docs/competition/BENCHMARK_RESULTS.md](docs/competition/BENCHMARK_RESULTS.md).
 Judges/reviewers: the one-command demo package is
 [docs/competition/DEMO.md](docs/competition/DEMO.md) (`./scripts/demo.sh`).
@@ -290,10 +319,16 @@ Judges/reviewers: the one-command demo package is
 ## Honest limits
 
 - **Benchmarks are subsampled and narrow** (ASVspoof 2019 LA audio;
-  CIFAKE 32x32 AI-generated-vs-real images, not faces). No
-  face-deepfake, video or full official-eval accuracy is claimed.
-- Image/video signals are diagnostic DSP evidence, not trained
-  classifiers (`evidence_kind: diagnostic_signal`). The audio score is
+  CIFAKE 32x32 AI-generated-vs-real images, not faces; openly
+  licensed still faces for the face model). No face-swap video or
+  full official-eval accuracy is claimed; the
+  FaceForensics++/Celeb-DF benchmark is not run yet.
+- The face score is a small trained model on still faces
+  (morph/synthetic/local edits), not a face-swap video detector;
+  leave-one-stratum-out generalisation to an unseen manipulation
+  family is near chance. When no face passes the localisation
+  gate, image/video fall back to diagnostic DSP evidence at lower
+  confidence, never an authentic verdict. The audio score is
   a small trained LFCC + CQCC-like extra-front-end MLP ensemble
   (ASVspoof 2019 LA English TTS/VC;
   measured limits in the benchmark doc), not AASIST/RawNet2/wav2vec.

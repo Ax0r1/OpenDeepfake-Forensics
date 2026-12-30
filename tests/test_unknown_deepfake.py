@@ -33,8 +33,11 @@ class TestOOD(unittest.TestCase):
             rep = analyze(p)
             self.assertIn("ood", rep.fusion)
             self.assertIn("open_set_decision", rep.fusion)
-            self.assertTrue(rep.fusion["final_score_is_calibrated_output"])
-            self.assertAlmostEqual(rep.fusion["score"], rep.fusion["calibrated_score"], places=3)
+            # Single-module report: module score passes through; the
+            # synthetic-fixture fusion calibration is diagnostic only.
+            self.assertFalse(rep.fusion["final_score_is_calibrated_output"])
+            self.assertAlmostEqual(rep.fusion["score"],
+                                   rep.modules["image"]["score"], places=3)
 
     def test_unknown_eval_not_run_and_run(self):
         from opendeepfake.unknown_eval import full_unknown_report, robustness_image

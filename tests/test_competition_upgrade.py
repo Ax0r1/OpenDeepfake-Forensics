@@ -52,10 +52,11 @@ class TestAdapters(unittest.TestCase):
 
 class TestDiagnosticHonesty(unittest.TestCase):
     def test_no_operational_classifier_claimed(self):
-        # Only the bundled trained LFCC-MLP audio model may claim this;
-        # every diagnostic/adapter entry must stay non-operational.
+        # Only the bundled trained LFCC-MLP audio and face models may
+        # claim this; every diagnostic/adapter entry must stay
+        # non-operational.
         for m in list_models():
-            if m["name"] == "lfcc-mlp-ensemble":
+            if m["name"] in ("lfcc-mlp-ensemble", "face-open-ensemble"):
                 self.assertTrue(m.get("operational_classifier"))
                 self.assertEqual(m["evidence_kind"], "trained_model")
             else:

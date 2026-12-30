@@ -1,28 +1,119 @@
-"""Video forensics: ffmpeg frame sampling (resource-aware), per-frame
-image forensics, temporal flicker/motion inconsistency, timeline mapping."""
+"""Video forensics: frame sampling (ffmpeg, OpenCV fallback when
+ffmpeg is absent), per-frame image forensics including the trained
+face model, pooled face-logit aggregation, temporal flicker/motion
+inconsistency, timeline mapping.
+
+Frames are extracted as PNG at native resolution capped at 960 px
+wide (previously 640 px JPEG, which destroyed the noise/ELA evidence
+the face model uses). When no frame yields a scored face the module
+falls back to the previous heuristic aggregation at lower
+confidence and says so; it never reports an authentic verdict from
+missing face evidence.
+"""
 from __future__ import annotations
-import json, subprocess, tempfile
+import json, math, shutil, subprocess, tempfile
 from pathlib import Path
-from ..common import ModuleResult, clamp
+from ..common import ModuleResult, clamp, sigmoid
 from ..security import MAX_VIDEO_SECONDS
 from .image import analyze_image
 
+METHOD = "frame+face-pool+temporal-v2"
+
+
 def probe(path):
-    r = subprocess.run(["ffprobe", "-v", "error", "-show_format", "-show_streams",
-                        "-of", "json", str(path)], capture_output=True, text=True, timeout=60)
-    if r.returncode != 0:
-        raise RuntimeError(f"ffprobe failed: {r.stderr[:300]}")
-    return json.loads(r.stdout)
+    if shutil.which("ffprobe"):
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_format", "-show_streams",
+                            "-of", "json", str(path)], capture_output=True, text=True, timeout=60)
+        if r.returncode != 0:
+            raise RuntimeError(f"ffprobe failed: {r.stderr[:300]}")
+        return json.loads(r.stdout)
+    # OpenCV fallback (e.g. Windows laptop without ffmpeg): duration
+    # and stream facts from the container header only.
+    try:
+        import cv2
+    except Exception as e:
+        raise RuntimeError(
+            "ffmpeg/ffprobe not found and opencv-python is not installed; "
+            "install ffmpeg or the ml extra to analyse video") from e
+    cap = cv2.VideoCapture(str(path))
+    try:
+        if not cap.isOpened():
+            raise RuntimeError("video could not be opened with OpenCV")
+        fps = cap.get(cv2.CAP_PROP_FPS) or 0
+        frames = cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0
+        duration = frames / fps if fps > 0 else 0
+        return {"format": {"duration": duration},
+                "streams": [{"codec_type": "video", "codec_name": "opencv",
+                             "width": int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)),
+                             "height": int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))}],
+                "probe_backend": "opencv"}
+    finally:
+        cap.release()
+
+
+def _extract_frames_cv2(path, outdir, fps=1.0, max_frames=120):
+    import cv2
+    cap = cv2.VideoCapture(str(path))
+    out = []
+    try:
+        if not cap.isOpened():
+            raise RuntimeError("video could not be opened with OpenCV")
+        src_fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
+        step = max(1, int(round(src_fps / max(fps, 0.01))))
+        idx = 0
+        while len(out) < max_frames:
+            ok, frame = cap.read()
+            if not ok:
+                break
+            if idx % step == 0:
+                h, w = frame.shape[:2]
+                if w > 960:
+                    frame = cv2.resize(frame, (960, int(h * 960 / w)))
+                fp = Path(outdir) / f"frame_{len(out):05d}.png"
+                if not cv2.imwrite(str(fp), frame):
+                    raise RuntimeError("OpenCV frame write failed")
+                out.append(fp)
+            idx += 1
+    finally:
+        cap.release()
+    return out
+
 
 def extract_frames(path, outdir, fps=1.0, max_frames=120):
-    pattern = str(Path(outdir) / "frame_%05d.jpg")
+    """Sample frames as PNG, native resolution capped at 960 px wide."""
+    if not shutil.which("ffmpeg"):
+        return _extract_frames_cv2(path, outdir, fps=fps, max_frames=max_frames)
+    pattern = str(Path(outdir) / "frame_%05d.png")
     r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(path),
-                        "-vf", f"fps={fps},scale='min(640,iw)':-2",
+                        "-vf", f"fps={fps},scale='min(960,iw)':-2",
                         "-frames:v", str(max_frames), pattern],
                        capture_output=True, text=True, timeout=600)
     if r.returncode != 0:
         raise RuntimeError(f"ffmpeg frame extraction failed: {r.stderr[:300]}")
-    return sorted(Path(outdir).glob("frame_*.jpg"))
+    return sorted(Path(outdir).glob("frame_*.png"))
+
+
+def _logit(p):
+    p = min(max(p, 1e-6), 1 - 1e-6)
+    return math.log(p / (1 - p))
+
+
+def pool_face_scores(face_scores):
+    """Trimmed-mean logit pooling of per-frame calibrated face scores.
+
+    Trimming (10% each tail when >=10 frames) keeps one bad frame
+    (scene cut, occlusion) from dominating; logit pooling keeps a
+    consistently suspicious face suspicious instead of averaging it
+    toward the midpoint.
+    """
+    if not face_scores:
+        return None
+    logits = sorted(_logit(s) for s in face_scores)
+    if len(logits) >= 10:
+        k = int(len(logits) * 0.1)
+        logits = logits[k:len(logits) - k] or logits
+    return sigmoid(sum(logits) / len(logits))
+
 
 def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
     try:
@@ -30,7 +121,7 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
         duration = float(meta.get("format", {}).get("duration", 0) or 0)
         if duration > MAX_VIDEO_SECONDS:
             return ModuleResult("video", False, None, 0.0,
-                {"duration_s": duration}, [f"video exceeds {MAX_VIDEO_SECONDS}s limit"], "frame+temporal-v1")
+                {"duration_s": duration}, [f"video exceeds {MAX_VIDEO_SECONDS}s limit"], METHOD)
         streams = [{"codec_type": s.get("codec_type"), "codec_name": s.get("codec_name"),
                     "width": s.get("width"), "height": s.get("height")} for s in meta.get("streams", [])]
         has_audio = any(s["codec_type"] == "audio" for s in streams)
@@ -43,9 +134,17 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
             from PIL import Image
             for i, fp in enumerate(frames):
                 res = analyze_image(fp)
-                per_frame.append({"t_s": round(i / fps, 2),
-                                  "score": round(res.score, 4) if res.score is not None else None,
-                                  "quality": res.evidence.get("quality")})
+                face = res.evidence.get("face_model") or {}
+                per_frame.append({
+                    "t_s": round(i / fps, 2),
+                    "score": round(res.score, 4) if res.score is not None else None,
+                    "quality": res.evidence.get("quality"),
+                    "face_found": bool(face.get("face_found")),
+                    "face_score": (round(face["score"], 4)
+                                   if face.get("score") is not None else None),
+                    "eye_verified": bool(face.get("eye_verified")),
+                    "dsp_heuristic_score": res.evidence.get("dsp_heuristic_score"),
+                })
                 grays.append(np.asarray(Image.open(fp).convert("L").resize((64, 64))).astype("float64"))
             diffs = [float(np.abs(grays[i+1] - grays[i]).mean()) for i in range(len(grays) - 1)]
             # Flicker: alternating large/small diffs = temporal inconsistency.
@@ -57,7 +156,38 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
             frame_mean = sum(scores) / len(scores)
             frame_max = max(scores)
             temporal_term = clamp((flicker - 0.8) / 1.5)
-            score = clamp(0.55 * frame_mean + 0.30 * frame_max + 0.35 * temporal_term)
+            face_scores = [f["face_score"] for f in per_frame
+                           if f["face_score"] is not None]
+            pooled_face = pool_face_scores(face_scores)
+            face_coverage = len(face_scores) / len(per_frame)
+            if pooled_face is not None and (len(face_scores) >= 3 or face_coverage >= 0.5):
+                # Flicker only raises the pooled face score; it must not
+                # drag a suspicious face below threshold when absent.
+                score = clamp(pooled_face + 0.10 * temporal_term * (1 - pooled_face))
+                evidence_kind = "trained_model"
+                operational = True
+                conf = clamp((0.40 + 0.45 * clamp(len(frames) / 30.0))
+                             * (0.55 + 0.45 * face_coverage))
+                limitations = [
+                    "Per-frame trained face model pooled over sampled frames; "
+                    "trained on openly licensed still faces, not benchmarked on "
+                    "FaceForensics++/Celeb-DF face-swap video. Evidence, not proof.",
+                    "Frame sampling may miss brief manipulations between samples.",
+                    "Scene cuts and camera motion raise temporal flicker legitimately."]
+            else:
+                score = clamp(0.55 * frame_mean + 0.30 * frame_max
+                              + 0.35 * temporal_term)
+                # No scored face: shrink toward INCONCLUSIVE, never authentic.
+                score = 0.5 + 0.7 * (score - 0.5)
+                evidence_kind = "diagnostic_signal"
+                operational = False
+                conf = clamp(0.35 + 0.55 * clamp(len(frames) / 30.0)) * 0.6
+                limitations = [
+                    "No frame yielded a scored face (localisation gate or "
+                    "checkpoint): heuristic aggregation only, score shrunk "
+                    "toward INCONCLUSIVE; not an authentic verdict.",
+                    "Frame sampling may miss brief manipulations between samples.",
+                    "Scene cuts and camera motion raise temporal flicker legitimately."]
             suspicious = [f for f in per_frame if (f["score"] or 0) >= 0.65]
             intervals = []
             for f in suspicious:
@@ -70,14 +200,16 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
                         "frames_analyzed": len(frames), "per_frame": per_frame,
                         "frame_score_mean": round(frame_mean, 4),
                         "frame_score_max": round(frame_max, 4),
+                        "face_frames_scored": len(face_scores),
+                        "face_coverage": round(face_coverage, 4),
+                        "pooled_face_score": (round(pooled_face, 4)
+                                              if pooled_face is not None else None),
                         "temporal_flicker": round(flicker, 4),
                         "suspicious_frames": suspicious,
                         "suspicious_intervals": intervals}
-            conf = clamp(0.35 + 0.55 * clamp(len(frames) / 30.0))
             return ModuleResult("video", True, score, conf, evidence,
-                ["Frame sampling may miss brief manipulations between samples.",
-                 "Scene cuts and camera motion raise temporal flicker legitimately."],
-                "frame+temporal-v1")
+                limitations, METHOD,
+                evidence_kind=evidence_kind, operational_classifier=operational)
     except Exception as e:
         return ModuleResult("video", False, None, 0.0, {"error": str(e)},
-                            ["video could not be decoded"], "frame+temporal-v1")
+                            ["video could not be decoded"], METHOD)

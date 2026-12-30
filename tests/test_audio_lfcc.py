@@ -3,8 +3,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import numpy as np
-from opendeepfake.audio_lfcc import (EXTRA_DIM, FEATURE_DIM, extra_pooled,
-                                     lfcc_pooled, load_checkpoint, predict)
+from opendeepfake.audio_lfcc import (EXTRA_DIM, FEATURE_DIM, PHYS_DIM,
+                                     extra_pooled, lfcc_pooled,
+                                     load_checkpoint, phys_pooled, predict)
 from opendeepfake.detectors.audio import analyze_audio
 
 
@@ -22,6 +23,14 @@ class TestLfcc(unittest.TestCase):
         v = lfcc_pooled(rng.normal(0, 0.1, 16000 * 2), 16000)
         self.assertEqual(v.shape, (FEATURE_DIM,))
         self.assertTrue(np.all(np.isfinite(v)))
+
+    def test_phys_pooled_shape_and_finite(self):
+        rng = np.random.default_rng(1)
+        v = phys_pooled(rng.normal(0, 0.1, 16000 * 2), 16000)
+        self.assertEqual(v.shape, (PHYS_DIM,))
+        self.assertTrue(np.all(np.isfinite(v)))
+        v = phys_pooled(np.zeros(8000), 8000)
+        self.assertEqual(v.shape, (PHYS_DIM,))
 
     def test_resample_and_short_audio(self):
         v = lfcc_pooled(np.zeros(8000), 8000)

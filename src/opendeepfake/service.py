@@ -24,9 +24,12 @@ def analyze(path, fps=1.0, heatmap_dir=None) -> Report:
         modules["video"] = analyze_video(path, fps=fps).to_dict()
         modules["audio"] = analyze_audio(path).to_dict()
         modules["audio_visual"] = analyze_av(path).to_dict()
-    # Optional trained checkpoints (env ODF_CHECKPOINT_<NAME>): real
-    # inference replaces diagnostic score for that modality; missing
-    # checkpoint is reported, never silently substituted.
+    # Optional operator-supplied checkpoints (env
+    # ODF_CHECKPOINT_<NAME>): when READY, an operator adapter takes
+    # precedence over the bundled face model for the image module
+    # (explicit operator choice, recorded in evidence); the bundled
+    # face/heuristic evidence is preserved under the same evidence
+    # dict. Missing checkpoints are reported, never substituted.
     trained={}
     try:
         from .adapters import ArchitectureAdapter, SPECS
@@ -39,7 +42,7 @@ def analyze(path, fps=1.0, heatmap_dir=None) -> Report:
                 modules["image"].update({"score":r["score"],"confidence":0.8,
                     "evidence_kind":"trained_model","operational_classifier":True,
                     "method":name,"evidence":{**modules["image"].get("evidence",{}),
-                    "trained_model":r}})
+                    "adapter_override":name,"trained_model":r}})
     except Exception as e:
         trained["error"]=type(e).__name__
     fusion = fuse(modules)
@@ -54,8 +57,10 @@ def analyze(path, fps=1.0, heatmap_dir=None) -> Report:
     limitations = []
     for m in modules.values():
         limitations += m.get("limitations", [])
-    limitations.append("DSP module scores are diagnostic signals, not trained deepfake "
-                       "classifiers. No pretrained weights are bundled; see model registry.")
+    limitations.append("Trained audio/face checkpoints are small models trained on "
+                       "narrow openly licensed data (see model registry and benchmark "
+                       "doc); DSP scores are diagnostic signals. No third-party "
+                       "pretrained weights are bundled.")
     return Report(
         analysis_id=new_id(), file_name=info["name"], file_hash=file_hash(path),
         file_size=info["size"], media_type=media, timestamp=time.time(),

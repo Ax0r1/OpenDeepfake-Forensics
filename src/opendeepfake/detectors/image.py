@@ -1,8 +1,14 @@
-"""Image forensics: real signal processing (noise residual, ELA, FFT,
-JPEG blockiness, channel correlation, skin-region inconsistency).
-Documented heuristic evidence engine; pretrained Xception/EfficientNet/ViT
-adapters live in models.py and require operator-supplied licensed weights.
-This detector never claims a model score it did not compute."""
+"""Image forensics: trained face-manipulation model (when a face is
+localised and its checkpoint is present) plus documented signal
+processing evidence (noise residual, ELA, FFT, JPEG blockiness,
+channel correlation). The heuristic score is always reported in
+evidence; when no face passes the localisation gate the heuristic
+carries the module at lower confidence and the result is explicitly
+not an authentic verdict. Pretrained Xception/EfficientNet/ViT
+adapters require operator-supplied licensed weights and, when
+ready, take precedence over the face model in service.py (operator
+choice). This detector never claims a model score it did not
+compute."""
 from __future__ import annotations
 import io, math
 from ..common import ModuleResult, clamp, sigmoid
@@ -108,15 +114,61 @@ def analyze_image(path, heatmap_path=None) -> ModuleResult:
     except Exception as e:
         return ModuleResult("image", False, None, 0.0, {"error": str(e)},
                             ["image could not be decoded"], "signal-forensics-v1")
-    score = score_from_features(f)
+    heuristic = score_from_features(f)
     evidence = {k: (round(v, 4) if isinstance(v, float) else v)
                 for k, v in f.items() if not k.startswith("_")}
+    evidence["dsp_heuristic_score"] = round(heuristic, 4)
     if heatmap_path:
         from ..explainability import save_heatmap
         evidence["heatmap"] = save_heatmap(f["_ela_map"], heatmap_path)
-    conf = clamp(0.35 + 0.5 * f["quality"]) * (0.75 if f["face_box_skin_heuristic"] else 0.55)
+    # Trained face model, when a face is localised and the checkpoint
+    # is present. Falls back to the heuristic below; never fabricates.
+    try:
+        from ..face_forensics import analyze_face
+        face = analyze_face(path)
+        evidence["face_model"] = {
+            k: (round(v, 4) if isinstance(v, float) else v)
+            for k, v in face.items()}
+        if face.get("score") is not None:
+            conf = clamp(0.45 + 0.45 * face["localisation_confidence"])
+            if not face["eye_verified"]:
+                conf = clamp(conf * 0.85)
+            evidence["trained_model"] = {
+                "name": face.get("model"),
+                "face_score": round(face["score"], 4),
+                "mlp_score": round(face["mlp_score"], 4),
+                "logreg_score": (round(face["logreg_score"], 4)
+                                 if face.get("logreg_score") is not None else None),
+                "member_score_std": round(face["member_score_std"], 4),
+                "dev_threshold": face.get("dev_threshold"),
+                "dsp_heuristic_score": round(heuristic, 4),
+            }
+            return ModuleResult(
+                "image", True, face["score"], conf, evidence,
+                ["Trained face-manipulation model (openly licensed still-face "
+                 "data: FRLL/DiM morphs/FairFace/FFHQ-CC/Syn-Vis; not trained "
+                 "or benchmarked on FaceForensics++/Celeb-DF face-swap video). "
+                 "See docs/competition/BENCHMARK_RESULTS.md for per-stratum "
+                 "measured error. Score is evidence, not proof.",
+                 "Face localisation is a skin-region cascade with eye-pair "
+                 "verification, not identity recognition; profile, occluded "
+                 "or very small faces may not be scored.",
+                 "Compression/resizing can mimic or hide artifacts."],
+                "face-open-ensemble (trained, still-face) + signal forensics",
+                evidence_kind="trained_model", operational_classifier=True)
+    except Exception as e:  # noqa: BLE001 - heuristic fallback, reported
+        evidence["face_model_error"] = type(e).__name__
+    # No scored face: heuristic evidence only, confidence lowered and
+    # the score shrunk toward the inconclusive midpoint so a faceless
+    # or unlocalised image is never reported as authentic on this
+    # module alone. The raw heuristic stays in evidence.
+    conf = clamp(0.35 + 0.5 * f["quality"]) * 0.45
+    score = 0.5 + 0.6 * (heuristic - 0.5)
+    evidence["face_scored"] = False
     return ModuleResult("image", True, score, conf, evidence,
-        ["Heuristic signal forensics, not a pretrained deepfake network; "
-         "compression/resizing can mimic or hide artifacts.",
-         "Face localisation is a skin-tone heuristic, not identity recognition."],
+        ["No face passed the localisation gate (or the face checkpoint is "
+         "missing): heuristic signal forensics only, score shrunk toward "
+         "INCONCLUSIVE; this is not an authentic verdict.",
+         "Compression/resizing can mimic or hide artifacts.",
+         "Face localisation is a skin-region heuristic, not identity recognition."],
         "signal-forensics-v1 (noise/ELA/FFT/blockiness/channel)")

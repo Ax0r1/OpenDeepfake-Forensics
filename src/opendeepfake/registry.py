@@ -1,10 +1,13 @@
 """Model registry + pretrained-model adapters.
 
-Honest status: no pretrained weights are bundled (licensing + size).
-Adapters implement the real interface and load operator-supplied licensed
-checkpoints when PyTorch + weights are present; otherwise they report
-unavailable and the signal-forensics detectors carry the analysis.
-No adapter ever fabricates a score."""
+Honest status: two small trained checkpoints trained in this
+project are bundled (audio LFCC ensemble, face still-image
+ensemble; see their entries). No third-party pretrained weights are
+bundled (licensing + size). Adapters implement the real interface
+and load operator-supplied licensed checkpoints when PyTorch +
+weights are present; otherwise they report unavailable and the
+trained/signal-forensics detectors carry the analysis. No adapter
+ever fabricates a score."""
 from __future__ import annotations
 import hashlib
 
@@ -39,6 +42,11 @@ MODELS = [
   "license":"Apache-2.0 (this project); trained on ASVspoof 2019 LA (ODC-By 1.0, attribution)",
   "training_data":"ASVspoof 2019 LA train partition (all bonafide + 1500 spoof/attack A01-A06)",
   "limitations":"English TTS/VC spoofing; subsample benchmark only, see docs/competition/BENCHMARK_RESULTS.md"},
+ {"name":"face-open-ensemble","version":"1.1.0","architecture":"skin-cascade localisation + 316-d region forensic features + NumPy MLP ensemble/logreg logit fusion",
+  "modality":"image","status":"trained_operational","evidence_kind":"trained_model","operational_classifier":True,
+  "license":"Apache-2.0 (this project); trained on FRLL (CC BY 4.0), DiM-FRLL-Morphs (CC BY-SA 4.0), FairFace (CC BY 4.0), FFHQ-CC (per-photo CC-BY/PDM/CC0), Syn-Vis-v0 images (CC0), plus self-generated manipulations of those sources",
+  "training_data":"openly licensed still faces only (identity-disjoint splits); no FaceForensics++/Celeb-DF data",
+  "limitations":"still-face morph/synthetic/local-manipulation evidence; NOT benchmarked on FaceForensics++/Celeb-DF face-swap video (benchmark pending operator licensed data); frontal-face localisation gate; see docs/competition/BENCHMARK_RESULTS.md"},
  {"name":"aasist","version":"adapter-1.0","architecture":"AASIST audio spoofing",
   "modality":"audio","status":"CHECKPOINT_MISSING","license":"operator must verify (ASVspoof terms)",
   "training_data":"operator-supplied","limitations":"requires licensed checkpoint + torch"},

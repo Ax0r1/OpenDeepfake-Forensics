@@ -128,18 +128,22 @@ def analyze_audio(path) -> ModuleResult:
     # stacking, when its checkpoint is present. Falls back to the
     # heuristic above; never fabricates.
     try:
-        from ..audio_lfcc import extra_pooled, lfcc_pooled, load_checkpoint, predict
+        from ..audio_lfcc import (extra_pooled, lfcc_pooled, load_checkpoint,
+                                   phys_pooled, predict)
         ck = load_checkpoint()
         if ck is not None:
             x, sr = decode_wav(path)
             pred = predict(ck, lfcc_pooled(x, sr), f,
-                           extra=extra_pooled(x, sr) if ck.get("extra") else None)
+                           extra=extra_pooled(x, sr) if ck.get("extra") else None,
+                           phys=phys_pooled(x, sr) if ck.get("phys") else None)
             evidence["trained_model"] = {
                 "name": ck.get("model"),
                 "lfcc_mlp_score": round(pred["lfcc_mlp_score"], 4),
                 "member_score_std": round(pred["member_score_std"], 4),
                 "extra_mlp_score": (round(pred["extra_mlp_score"], 4)
                                     if pred.get("extra_mlp_score") is not None else None),
+                "phys_mlp_score": (round(pred["phys_mlp_score"], 4)
+                                   if pred.get("phys_mlp_score") is not None else None),
                 "extra_logreg_score": (round(pred["extra_logreg_score"], 4)
                                        if pred.get("extra_logreg_score") is not None else None),
                 "dsp_logreg_score": (round(pred["dsp_logreg_score"], 4)
