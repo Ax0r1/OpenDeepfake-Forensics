@@ -43,10 +43,53 @@ CATALOG = {
    "url": "https://huggingface.co/onnx-community/dinov2-large/resolve/main/onnx/model_int8.onnx"},
 }
 
+# The three optional side-download members that unlock full video
+# power (core AUC 0.655 -> full ensemble 0.907, +UnivFD head already
+# shipped in checkpoints/video_ensemble.json -> 0.916). All MIT or
+# Apache-2.0; "download all" fetches exactly these, nothing else.
+FULL_POWER = ["communityforensics", "clip", "dinov2"]
+
+def download_one(name, out_dir, accept_noncommercial=False):
+    info = CATALOG[name]
+    if info["license"] not in ("MIT", "Apache-2.0") \
+            and not accept_noncommercial:
+        print("REFUSED: pass --accept-noncommercial-license after checking "
+              "CC BY-NC 4.0 and your competition rules."); return 2
+    out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
+    dest = out / info["file"]
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    print(f"Downloading {name} ({info['size_mb']} MB, {info['license']}) ...")
+    print(f"  {info['url']}")
+    urllib.request.urlretrieve(info["url"], dest)
+    h = hashlib.sha256(dest.read_bytes()).hexdigest()
+    note = ("ONNX model: optional video member, needs onnxruntime "
+            "(pip install -e '.[cf]'); MIT notice in "
+            "docs/competition/COMMUNITYFORENSICS_NOTICE.md"
+            if name == "communityforensics" else
+            "ONNX model: optional video member, needs onnxruntime "
+            "(pip install -e '.[cf]'); Apache-2.0 notice in "
+            "docs/competition/DINOV2_NOTICE.md"
+            if name == "dinov2" else
+            "ONNX model: optional video member, needs onnxruntime "
+            "(pip install -e '.[cf]'); MIT notice in "
+            "docs/competition/UNIVFD_NOTICE.md"
+            if name == "clip" else
+            "state_dict checkpoint: convert/wrap to TorchScript with "
+            "scripts/convert_checkpoint.py before ODF_CHECKPOINT_* use")
+    meta = {**info, "sha256": h, "path": str(dest), "note": note}
+    (out / (name + ".json")).write_text(json.dumps(meta, indent=2))
+    print(json.dumps(meta, indent=2)); return 0
+
 def main():
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(
+        description="Download optional side models. The core needs no "
+                    "downloads; full video power (AUC 0.916) needs the "
+                    "three optional members: download all")
     ap.add_argument("cmd", choices=["list", "download"])
-    ap.add_argument("name", nargs="?", choices=sorted(CATALOG))
+    ap.add_argument("name", nargs="?",
+                    choices=sorted(CATALOG) + ["all"],
+                    help="'all' = communityforensics + clip + dinov2 "
+                         "(~705 MB total, MIT/Apache-2.0)")
     ap.add_argument("--out", default="checkpoints")
     ap.add_argument("--accept-noncommercial-license", action="store_true",
                     help="required: confirms CC BY-NC 4.0 + competition rules allow it")
@@ -55,30 +98,12 @@ def main():
         print(json.dumps(CATALOG, indent=2)); return 0
     if not a.name:
         print("name required"); return 2
-    info = CATALOG[a.name]
-    if info["license"] not in ("MIT", "Apache-2.0") \
-            and not a.accept_noncommercial_license:
-        print("REFUSED: pass --accept-noncommercial-license after checking "
-              "CC BY-NC 4.0 and your competition rules."); return 2
-    out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
-    dest = out / info["file"]
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    print(f"Downloading {a.name} ({info['size_mb']} MB, {info['license']}) ...")
-    urllib.request.urlretrieve(info["url"], dest)
-    h = hashlib.sha256(dest.read_bytes()).hexdigest()
-    note = ("ONNX model: optional video member, needs onnxruntime "
-            "(pip install -e '.[cf]'); MIT notice in "
-            "docs/competition/COMMUNITYFORENSICS_NOTICE.md"
-            if a.name == "communityforensics" else
-            "ONNX model: optional video member, needs onnxruntime "
-            "(pip install -e '.[cf]'); Apache-2.0 notice in "
-            "docs/competition/DINOV2_NOTICE.md"
-            if a.name == "dinov2" else
-            "state_dict checkpoint: convert/wrap to TorchScript with "
-            "scripts/convert_checkpoint.py before ODF_CHECKPOINT_* use")
-    meta = {**info, "sha256": h, "path": str(dest), "note": note}
-    (out / (a.name + ".json")).write_text(json.dumps(meta, indent=2))
-    print(json.dumps(meta, indent=2)); return 0
+    names = FULL_POWER if a.name == "all" else [a.name]
+    for name in names:
+        rc = download_one(name, a.out, a.accept_noncommercial_license)
+        if rc:
+            return rc
+    return 0
 
 if __name__ == "__main__":
     sys.exit(main())

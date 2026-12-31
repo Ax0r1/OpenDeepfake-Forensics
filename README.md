@@ -6,7 +6,8 @@
 
 <p align="center">
   <strong>Open-source multimodal deepfake detection &amp; digital media forensics</strong><br>
-  Image · Video · Audio · Audio-Visual Consistency · Provenance · Explainable Evidence
+  Image · Video · Audio · Audio-Visual Consistency · Provenance · Explainable Evidence<br>
+  Light core out of the box — full power with optional side downloads (video AUC 0.655 → 0.916, see below)
 </p>
 
 <p align="center">
@@ -78,6 +79,51 @@ opendeepfake models list
 
 Always inspect the module scores, suspicious frames/intervals, provenance
 status and limitations in the report — never rely on one number alone.
+
+## Full power: optional side downloads
+
+The shipped core stays light and works with **no downloads at all**.
+The program's full video power comes from optional side downloads:
+three operator-installed ONNX models (never bundled in this repo).
+Each one raises the measured score on the untouched 200-video
+FaceForensics++ c23 benchmark (identity-disjoint; benchmark used for
+measurement only, never training or tuning):
+
+| Configuration | Download | Licence | Benchmark video AUC |
+|---|---|---|---|
+| Core only (as shipped) | — | — | 0.655 |
+| Core + CommunityForensics | ~87 MB | MIT | 0.703 |
+| Core + DINOv2-Large | ~312 MB | Apache-2.0 | 0.773 |
+| Full ensemble: core + boundary/frequency head + CLIP ViT-L/14 + DINOv2-Large + CommunityForensics | ~705 MB total | MIT / Apache-2.0 | 0.907 |
+| Full ensemble + UnivFD head (ships in `checkpoints/video_ensemble.json`, no extra download) | — | MIT | **0.916** (real-video false-flag 1/40) |
+
+Download all three side models with one command:
+
+```bash
+pip install -e .[cf]   # onnxruntime for the optional members
+python scripts/download_checkpoints.py download all
+```
+
+Or fetch them one by one (`clip`, `dinov2`, `communityforensics`).
+Direct official download links (verified live 2026-12-31):
+
+- CommunityForensics (MIT, ~87 MB):
+  https://huggingface.co/buildborderless/CommunityForensics-DeepfakeDet-ViT/resolve/main/onnx/model.onnx
+- CLIP ViT-L/14 vision int8 (MIT, ~306 MB):
+  https://huggingface.co/Xenova/clip-vit-large-patch14/resolve/main/onnx/vision_model_int8.onnx
+- DINOv2-Large int8 (Apache-2.0, ~312 MB):
+  https://huggingface.co/onnx-community/dinov2-large/resolve/main/onnx/model_int8.onnx
+- UnivFD head (MIT, 4 KB, already shipped in this repo; upstream source):
+  https://github.com/WisconsinAIVision/UniversalFakeDetect/blob/main/pretrained_weights/fc_weights.pth
+
+Without the side downloads nothing breaks: the core score is exactly
+the shipped-core score above. The 0.916 figure needs the downloads,
+is FaceForensics++ c23 subset evidence only, and is not Celeb-DF
+proof. Attribution: `docs/competition/COMMUNITYFORENSICS_NOTICE.md`,
+`docs/competition/DINOV2_NOTICE.md`, `docs/competition/UNIVFD_NOTICE.md`.
+
+القوة الكاملة للبرنامج تزداد مع التنزيلات الجانبية الاختيارية،
+بينما تبقى النواة خفيفة وتعمل دون أي تنزيل.
 
 ## Competition demo
 

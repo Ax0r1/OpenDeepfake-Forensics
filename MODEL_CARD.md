@@ -99,7 +99,12 @@ selected on val pairs only: dev AUC 0.913, untouched benchmark
 AUC 0.916, EER 0.194, real false-flag 1/40; per family Deepfakes
 0.984, FaceSwap 0.963, Face2Face 0.918, NeuralTextures 0.799
 (weakest). UnivFD alone: dev 0.746, benchmark 0.728. Bounded
-subset, not Celeb-DF proof; see benchmarks/video_ensemble_results.json,
+subset, not Celeb-DF proof. Full power needs the optional side
+downloads (core alone AUC 0.655; +CommunityForensics 0.703;
++DINOv2-Large 0.773; full ensemble 0.907; +UnivFD head 0.916):
+one command `python scripts/download_checkpoints.py download all`
+(~705 MB, MIT/Apache-2.0), direct links in README
+"Full power: optional side downloads". See benchmarks/video_ensemble_results.json,
 benchmarks/bigmodel_results.json,
 docs/competition/DINOV2_NOTICE.md and
 docs/competition/COMMUNITYFORENSICS_NOTICE.md and
