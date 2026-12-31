@@ -123,3 +123,24 @@ def fuse_cf(head_score, cf_logit, cfg=None):
     z = ((1 - cfg["w_cf"]) * (head_logit - cfg["head_mu"]) / cfg["head_sd"]
          + cfg["w_cf"] * (cf_logit - cfg["cf_mu"]) / cfg["cf_sd"])
     return 1.0 / (1.0 + math.exp(-(cfg["platt_a"] * z + cfg["platt_b"])))
+
+
+def cf_mean_logit(crops):
+    """Mean CommunityForensics logit over at most two crops, or None."""
+    if not crops:
+        return None
+    sess = _session()
+    if sess is None:
+        return None
+    try:
+        batch = []
+        for crop in list(crops)[:2]:
+            im = Image.fromarray(np.asarray(crop, dtype=np.uint8)).resize(
+                (384, 384), Image.BICUBIC)
+            arr = np.asarray(im).astype(np.float32) / 255.0
+            batch.append(((arr - _MEAN) / _STD).transpose(2, 0, 1))
+        inp = sess.get_inputs()[0].name
+        out = sess.run(None, {inp: np.stack(batch).astype(np.float32)})[0]
+        return float(np.mean(out))
+    except Exception:
+        return None

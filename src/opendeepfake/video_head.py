@@ -138,7 +138,9 @@ def frame_head_features(rgb, ck=None):
     try:
         from .community_forensics import find_model as _cf_model
         from .dinov2_member import find_model as _dino_model
-        if _dino_model() is not None or _cf_model() is not None:
+        from .ensemble_member import find_clip_model as _clip_model
+        if (_dino_model() is not None or _cf_model() is not None
+                or _clip_model() is not None):
             crop256 = _canonical_crop(rgb, loc["box"], 256).astype(np.uint8)
     except Exception:
         crop256 = None

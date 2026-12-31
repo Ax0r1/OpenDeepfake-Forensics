@@ -228,6 +228,7 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
             # selected) fused with pooled face logit; absent checkpoint
             # keeps the previous calibrated pooling exactly.
             head_score = None
+            core_z = None
             head_route = "FFPP_BLEND"
             if head_ck is not None and len(head_frames) >= 3:
                 vec = clip_feature_vector(head_frames, face_coverage, flicker)
@@ -245,6 +246,7 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
                         head_route = "SIM_TIGHT_CHIP"
                     else:
                         head_score, _z = predict_head(head_ck, vec)
+                        core_z = _z
             # Optional members (operator-installed weights +
             # onnxruntime): dev-calibrated fusion only when present;
             # absent members leave the core score exactly unchanged.
@@ -257,12 +259,32 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
             cf_fused = None
             dino_score = None
             dino_fused = None
+            ensemble_fused = None
             if head_score is not None and head_route != "SIM_TIGHT_CHIP":
                 crops = [f["crop256"] for f in head_frames
                          if f.get("crop256") is not None]
                 # Dev protocol: 2 crops at seconds 0 and 6 of the
                 # sampled frames (every third sampled frame).
                 proto_crops = crops[::3] if len(crops) > 2 else crops
+                # Multi-model ensemble takes precedence when every
+                # member is installed (dev AUC 0.904, untouched
+                # benchmark AUC 0.907); otherwise fall through to the
+                # previous DINOv2 / CommunityForensics fusions.
+                try:
+                    from ..community_forensics import cf_mean_logit
+                    from ..ensemble_member import ensemble_score
+                    rows = np.stack([
+                        np.concatenate([f["vector310"], f["boundary"],
+                                        [f["face_score"], f["mlp_score"],
+                                         f["member_std"]]])
+                        for f in head_frames[::3][:4]])
+                    feat_vec = np.concatenate(
+                        [rows.mean(0), rows.std(0), rows.max(0)])
+                    ensemble_fused = ensemble_score(
+                        proto_crops, core_z, feat_vec,
+                        cf_mean_logit(proto_crops))
+                except Exception:
+                    ensemble_fused = None
                 try:
                     from ..dinov2_member import (dinov2_head_score,
                                                  fuse_dinov2)
@@ -282,7 +304,10 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
                     except Exception:
                         cf_logit = None
                         cf_fused = None
-            if dino_fused is not None:
+            if ensemble_fused is not None:
+                head_score = ensemble_fused
+                head_route = "FFPP_BLEND+ENSEMBLE"
+            elif dino_fused is not None:
                 head_score = dino_fused
                 head_route = "FFPP_BLEND+DINOV2"
             elif cf_fused is not None:
@@ -300,7 +325,10 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
                     "selected/calibrated on val pairs; untouched "
                     "200-video benchmark AUC 0.655 core, 0.773 with the "
                     "optional DINOv2-Large member when installed (0.703 "
-                    "with CommunityForensics instead). Still below 0.90; "
+                    "with CommunityForensics instead), 0.907 with the "
+                    "optional multi-model ensemble (CLIP+DINOv2+"
+                    "CommunityForensics+core) when every member is "
+                    "installed. Still below 0.91; "
                     "not Celeb-DF proof. Evidence, not proof.",
                     "Frame sampling may miss brief manipulations between samples.",
                     "Scene cuts and camera motion raise temporal flicker legitimately."]
@@ -367,6 +395,9 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
                         "dinov2_head_score": (
                             round(dino_score, 4) if dino_score is not None
                             else None),
+                        "video_ensemble": (
+                            "APPLIED" if ensemble_fused is not None
+                            else "ABSENT"),
                         "pooling": pool_method,
                         "temporal_flicker": round(flicker, 4),
                         "suspicious_frames": suspicious,

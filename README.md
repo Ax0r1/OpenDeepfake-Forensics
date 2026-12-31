@@ -345,8 +345,16 @@ detection 55.6% (Deepfakes 0.844, Face2Face 0.803, FaceSwap 0.761,
 NeuralTextures 0.684); still below 0.90. Without DINOv2, an
 optional CommunityForensics member (MIT, 87 MB) raises AUC to 0.703
 but real false-flag returns to 47.5% at the 0.5 threshold.
-Download either with `scripts/download_checkpoints.py`. Not
-Celeb-DF proof.
+An optional multi-model ensemble (core + joint boundary/frequency
+head + CLIP ViT-L/14 MIT + DINOv2-Large Apache-2.0 +
+CommunityForensics MIT, all operator-installed ONNX int8, never
+bundled; heads trained on 144 identity-disjoint FF++ train pairs,
+weights/calibration selected on val pairs) raises untouched
+benchmark AUC to 0.907, EER 0.175, real false-flag 1/40, fake
+detection 63.1% at 0.5 (Deepfakes 0.980, FaceSwap 0.942, Face2Face
+0.908, NeuralTextures 0.798); still below 0.91. Download members
+with `scripts/download_checkpoints.py` (clip, dinov2,
+communityforensics). Not Celeb-DF proof.
 See [docs/competition/BENCHMARK_RESULTS.md](docs/competition/BENCHMARK_RESULTS.md).
 Judges/reviewers: the one-command demo package is
 [docs/competition/DEMO.md](docs/competition/DEMO.md) (`./scripts/demo.sh`).

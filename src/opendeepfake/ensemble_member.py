@@ -1,0 +1,163 @@
+"""Optional multi-model video ensemble (operator-installed weights).
+
+Members: shipped core video head + joint ridge head over DINOv2-Large
+CLS embeddings concatenated with boundary/frequency clip features +
+CLIP ViT-L/14 (OpenAI, MIT) and DINOv2-Large (Apache-2.0) embedding
+ridge heads + CommunityForensics (MIT) logit. All weights are
+operator-downloaded ONNX int8 exports (CLIP: Xenova/clip-vit-large-
+patch14 onnx/vision_model_int8.onnx, 306,348,752 bytes; DINOv2 and
+CommunityForensics as in their member modules) and are NOT bundled.
+Without every member model, onnxruntime, or the ensemble checkpoint
+this path is absent and the previous core/DINOv2/CF fusion is used
+exactly; no score is fabricated.
+
+Heads were trained on FaceForensics++ c23 identity-disjoint train
+pairs (48 pairs/480 videos, plus 96 further pairs/960 videos for the
+CLIP/DINO heads); greedy ensemble weights and Platt calibration were
+selected on 16 val pairs (160 videos, dev AUC 0.904). Measured
+2026-12-31 on the untouched 200-video FF++ c23 benchmark: AUC 0.907,
+EER 0.175, real-video false-flag 1/40 at 0.5, fake detection 0.631
+at 0.5; per family Deepfakes 0.980, FaceSwap 0.942, Face2Face
+0.908, NeuralTextures 0.798. Still below 0.91 and not Celeb-DF
+proof. Runtime here ~2.5 s/video per backbone member (2 crops).
+"""
+from __future__ import annotations
+import json, math, os
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+CONFIG_NAME = "video_ensemble.json"
+CLIP_REL = Path("clip") / "vision_model_int8.onnx"
+_MEAN = np.array([0.48145466, 0.4578275, 0.40821073], dtype=np.float32)
+_STD = np.array([0.26862954, 0.26130258, 0.27577711], dtype=np.float32)
+_cache = {}
+
+
+def find_clip_model():
+    env = os.environ.get("ODF_CLIP_MODEL")
+    if env == "off":
+        return None
+    candidates = [Path(env)] if env else []
+    here = Path(__file__).resolve()
+    candidates += [here.parents[2] / "checkpoints" / CLIP_REL,
+                   Path.cwd() / "checkpoints" / CLIP_REL]
+    for c in candidates:
+        if c.is_file():
+            return c
+    return None
+
+
+def load_ensemble_config():
+    if os.environ.get("ODF_VIDEO_ENSEMBLE") == "off":
+        return None
+    here = Path(__file__).resolve()
+    for c in (here.parents[2] / "checkpoints" / CONFIG_NAME,
+              Path.cwd() / "checkpoints" / CONFIG_NAME):
+        if c.is_file():
+            try:
+                cfg = json.loads(c.read_text())
+                for k in ("weights", "member_dev_stats", "heads",
+                          "platt_a", "platt_b"):
+                    cfg[k]
+                return cfg
+            except Exception:
+                return None
+    return None
+
+
+def _session(path):
+    key = (str(path), path.stat().st_mtime_ns)
+    if key not in _cache:
+        try:
+            import onnxruntime as ort
+            so = ort.SessionOptions()
+            so.intra_op_num_threads = 4
+            so.inter_op_num_threads = 1
+            sess = ort.InferenceSession(
+                str(path), sess_options=so,
+                providers=["CPUExecutionProvider"])
+        except Exception:
+            return None
+        _cache[key] = sess
+    return _cache[key]
+
+
+def _embeddings(path, crops, mean, std):
+    sess = _session(path)
+    if sess is None or not crops:
+        return None
+    try:
+        batch = []
+        for crop in list(crops)[:2]:
+            im = Image.fromarray(np.asarray(crop, dtype=np.uint8)).resize(
+                (224, 224), Image.BICUBIC)
+            arr = np.asarray(im).astype(np.float32) / 255.0
+            batch.append(((arr - mean) / std).transpose(2, 0, 1))
+        inp = sess.get_inputs()[0].name
+        out = sess.run(None, {inp: np.stack(batch).astype(np.float32)})[0]
+        emb = out[:, 0].mean(0) if out.ndim == 3 else out.mean(0)
+        return np.asarray(emb, dtype=np.float64)
+    except Exception:
+        return None
+
+
+def _head(cfg, name, vec):
+    h = cfg["heads"][name]
+    mu = np.asarray(h["mu"], dtype=np.float64)
+    sd = np.maximum(np.asarray(h["sd"], dtype=np.float64), 1e-9)
+    coef = np.asarray(h["coef"], dtype=np.float64)
+    if vec is None or len(vec) != len(coef):
+        return None
+    return float(((vec - mu) / sd) @ coef)
+
+
+def ensemble_score(crops, core_z, feat_vec, cf_logit, cfg=None):
+    """Dev-calibrated ensemble probability, or None if any member absent.
+
+    ``crops`` are canonical 256x256 RGB uint8 face crops (2 scored);
+    ``core_z`` is the core video-head logit; ``feat_vec`` is the
+    1035-d boundary/frequency clip vector (mean|std|max of the 345-d
+    per-frame head features); ``cf_logit`` is the mean
+    CommunityForensics logit over the same crops.
+    """
+    if cfg is None:
+        cfg = load_ensemble_config()
+    if cfg is None or not crops or core_z is None or cf_logit is None:
+        return None
+    try:
+        from .dinov2_member import find_model as _dino_model
+        clip_path = find_clip_model()
+        dino_path = _dino_model()
+        if clip_path is None or dino_path is None:
+            return None
+        clip_emb = _embeddings(clip_path, crops, _MEAN, _STD)
+        dino_emb = _embeddings(
+            dino_path, crops,
+            np.array([0.485, 0.456, 0.406], dtype=np.float32),
+            np.array([0.229, 0.224, 0.225], dtype=np.float32))
+        if clip_emb is None or dino_emb is None or feat_vec is None:
+            return None
+        concat = np.concatenate([clip_emb, dino_emb])
+        joint_vec = np.concatenate([dino_emb, np.asarray(feat_vec, float)])
+        scores = {
+            "core": float(core_z),
+            "cf": float(cf_logit),
+            "clipdinoT3000": _head(cfg, "clipdinoT3000", concat),
+            "clipdinoT1000": _head(cfg, "clipdinoT1000", concat),
+            "clipT3000": _head(cfg, "clipT3000", clip_emb),
+            "clipT100": _head(cfg, "clipT100", clip_emb),
+            "dinoT3000": _head(cfg, "dinoT3000", dino_emb),
+            "joint": _head(cfg, "joint", joint_vec),
+        }
+        if any(v is None for v in scores.values()):
+            return None
+        z = 0.0
+        for name, w in cfg["weights"].items():
+            st = cfg["member_dev_stats"][name]
+            z += w * (scores[name] - st["mu"]) / st["sd"]
+        return 1.0 / (1.0 + math.exp(
+            -(cfg["platt_a"] * z + cfg["platt_b"])))
+    except Exception:
+        return None

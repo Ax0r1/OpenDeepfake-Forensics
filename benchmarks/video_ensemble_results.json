@@ -1,0 +1,109 @@
+{
+ "protocol": "FF++ c23, 2 face crops/video; heads trained on 48 official train pairs (480 videos) + 96 further identity-disjoint train pairs (960 videos) for CLIP/DINO heads; greedy ensemble weights and Platt calibration selected on 16 val pairs (160 videos); benchmark 20 pairs (200 videos) untouched, measurement only",
+ "members": {
+  "core": "shipped video head",
+  "joint": "ridge over DINOv2 CLS + boundary/frequency clip features (lam=300, 480 videos)",
+  "clip": "CLIP ViT-L/14 MIT int8 ONNX ridge heads (lam=100/3000, 1440 videos)",
+  "dinov2": "DINOv2-Large Apache-2.0 int8 ONNX ridge head (lam=3000, 1440 videos)",
+  "clipdino": "ridge over concat CLIP+DINO embeddings (lam=1000/3000, 1440 videos)",
+  "cf": "CommunityForensics MIT mean logit"
+ },
+ "weights": {
+  "clipdinoT3000": 0.1,
+  "clipdinoT1000": 0.1,
+  "core": 0.2,
+  "joint": 0.1,
+  "clipT3000": 0.1,
+  "cf": 0.1,
+  "dinoT3000": 0.1,
+  "clipT100": 0.1
+ },
+ "dev": {
+  "auc": 0.9043,
+  "eer": 0.1562,
+  "real_false_flag": "4/32",
+  "fake_det_at_0.5": 0.8047,
+  "family_auc": {
+   "Deepfakes": 0.9912,
+   "FaceSwap": 0.9697,
+   "Face2Face": 0.9082,
+   "NeuralTextures": 0.748
+  }
+ },
+ "benchmark": {
+  "auc": 0.907,
+  "eer": 0.175,
+  "real_false_flag": "1/40",
+  "fake_det_at_0.5": 0.6312,
+  "family_auc": {
+   "Deepfakes": 0.98,
+   "FaceSwap": 0.9419,
+   "Face2Face": 0.9081,
+   "NeuralTextures": 0.7981
+  }
+ },
+ "attempts": [
+  {
+   "name": "core",
+   "dev_auc": 0.6938,
+   "benchmark_auc": 0.6542
+  },
+  {
+   "name": "joint dino+boundary/frequency ridge lam300 + core",
+   "dev_auc": 0.8064,
+   "benchmark_auc": 0.7841
+  },
+  {
+   "name": "family heads softmax + core",
+   "dev_auc": 0.7783,
+   "benchmark_auc": 0.808
+  },
+  {
+   "name": "MLP PCA128",
+   "dev_auc": 0.7893,
+   "benchmark_auc": 0.7527
+  },
+  {
+   "name": "pattern features (FFT/boundary/temporal) ridge",
+   "dev_auc": 0.6426,
+   "benchmark_auc": 0.6488
+  },
+  {
+   "name": "CommunityForensics mean logit alone",
+   "dev_auc": 0.6272,
+   "benchmark_auc": 0.6483
+  },
+  {
+   "name": "4-way core+joint+cf+dino",
+   "dev_auc": 0.8494,
+   "benchmark_auc": 0.8266
+  },
+  {
+   "name": "CLIP ridge lam1000 alone (480 videos)",
+   "dev_auc": 0.8105,
+   "benchmark_auc": 0.8241
+  },
+  {
+   "name": "CLIP ridge lam1000 alone (+960 train videos)",
+   "dev_auc": 0.8411,
+   "benchmark_auc": 0.8619
+  },
+  {
+   "name": "DINOv2 ridge lam1000 alone (+960 train videos)",
+   "dev_auc": 0.7576,
+   "benchmark_auc": 0.7609
+  },
+  {
+   "name": "CLIP+DINO concat ridge lam3000 (+960)",
+   "dev_auc": 0.8633,
+   "benchmark_auc": 0.8842
+  },
+  {
+   "name": "greedy ensemble dev-best (shipped candidate)",
+   "dev_auc": 0.9043,
+   "benchmark_auc": 0.907
+  }
+ ],
+ "runtime_s_per_video_per_backbone": 2.5,
+ "limits": "Below 0.91 target; NeuralTextures weakest (0.798); fake detection at 0.5 only 0.631 (calibration favours real-video protection); FF++ c23 subset only, not Celeb-DF proof; GenD (FF++-trained, MIT) not shipped: numpy inference too slow here and FF++-training contamination/licence-grey; UnivFD head not processed pending explicit approval after execution-risk warning."
+}

@@ -662,3 +662,37 @@ Celeb-DF proof. Licence/attribution:
 docs/competition/DINOV2_NOTICE.md; full numbers:
 benchmarks/bigmodel_results.json. Without the model or
 onnxruntime the member is absent and the core score is unchanged.
+
+
+## Multi-model ensemble toward 0.91 (2026-12-31)
+
+More models and patterns were tested with selection on val pairs
+only (160 videos); the 200-video benchmark remained measurement
+only. Attempts (dev / benchmark AUC): joint DINOv2+boundary/
+frequency ridge + core 0.806/0.784; per-family heads 0.778/0.808;
+MLP 0.789/0.753 (rejected); FFT/boundary/temporal pattern ridge
+0.643/0.649 (rejected as member); CommunityForensics mean logit
+0.627/0.648; 4-way ensemble 0.849/0.827; CLIP ViT-L/14 (MIT, int8
+ONNX) ridge alone 0.811/0.824, rising to 0.841/0.862 after adding
+96 further identity-disjoint train pairs (960 videos already on
+disk, crops extracted here); DINOv2 ridge with the same extra pairs
+0.758/0.761; CLIP+DINO concat ridge 0.863/0.884.
+
+Greedy ensemble (0.1 weight increments, dev-selected, Platt on
+dev): CLIP+DINO concat heads (lam 1000/3000), core head (x2),
+joint head, CLIP heads (lam 100/3000), DINOv2 head (lam 3000),
+CommunityForensics. Dev AUC **0.904**, EER 0.156, real false-flag
+4/32. Untouched benchmark AUC **0.907**, EER **0.175**, real
+false-flag **1/40**, fake detection 63.1% at 0.5; per family
+Deepfakes 0.980, FaceSwap 0.942, Face2Face 0.908, NeuralTextures
+0.798. The 0.91 target was **not** reached; the remaining gap is
+mainly NeuralTextures and fake detection at the calibrated
+threshold. Runtime ~2.5 s/video per backbone member (2 crops,
+CPU int8 ONNX). All member weights are operator-downloaded and
+never bundled; without every member the previous core/DINOv2/CF
+path is used exactly. GenD CLIP-L/14 (MIT, FF++-trained) was
+downloaded but not shipped: numpy inference was too slow here and
+FF++-trained weights carry benchmark-contamination and
+dataset-terms risk. Full numbers:
+benchmarks/video_ensemble_results.json; checkpoint:
+checkpoints/video_ensemble.json.

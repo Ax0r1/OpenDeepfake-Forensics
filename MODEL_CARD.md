@@ -87,8 +87,15 @@ fusion/calibration on val pairs; takes precedence over
 CommunityForensics when installed): member alone AUC 0.713, fused
 benchmark AUC 0.773, EER 0.275, real false-flag 12.5% (5/40), fake
 detection 55.6%; per family Deepfakes 0.844, Face2Face 0.803,
-FaceSwap 0.761, NeuralTextures 0.684. Still below 0.90. Bounded
-subset, not Celeb-DF proof; see benchmarks/bigmodel_results.json,
+FaceSwap 0.761, NeuralTextures 0.684. Still below 0.90. Optional multi-model ensemble (CLIP ViT-L/14 MIT +
+DINOv2-Large + CommunityForensics + core/joint heads, operator-
+installed, heads on 144 identity-disjoint train pairs, weights/
+calibration on val pairs): dev AUC 0.904, untouched benchmark AUC
+0.907, EER 0.175, real false-flag 1/40, fake detection 63.1% at
+0.5; per family Deepfakes 0.980, FaceSwap 0.942, Face2Face 0.908,
+NeuralTextures 0.798. Still below 0.91. Bounded
+subset, not Celeb-DF proof; see benchmarks/video_ensemble_results.json,
+benchmarks/bigmodel_results.json,
 docs/competition/DINOV2_NOTICE.md and
 docs/competition/COMMUNITYFORENSICS_NOTICE.md. AV lip-sync scores use
 a constructed-clip calibration (`checkpoints/av_calibration.json`,

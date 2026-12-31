@@ -32,6 +32,11 @@ CATALOG = {
    "license": "MIT", "source": "CommunityForensics (Park & Owens, CVPR 2025); "
    "OwensLab/commfor-model-384 weights, buildborderless ONNX export",
    "url": "https://huggingface.co/buildborderless/CommunityForensics-DeepfakeDet-ViT/resolve/main/onnx/model.onnx"},
+ "clip": {"file": "clip/vision_model_int8.onnx", "size_mb": 306.3,
+   "license": "MIT", "source": "CLIP ViT-L/14 (openai/clip-vit-large-patch14); "
+   "Xenova ONNX int8 vision export; ensemble member, see "
+   "checkpoints/video_ensemble.json",
+   "url": "https://huggingface.co/Xenova/clip-vit-large-patch14/resolve/main/onnx/vision_model_int8.onnx"},
  "dinov2": {"file": "dinov2/model_int8.onnx", "size_mb": 311.6,
    "license": "Apache-2.0", "source": "DINOv2-Large "
    "(facebook/dinov2-large); onnx-community ONNX int8 export",

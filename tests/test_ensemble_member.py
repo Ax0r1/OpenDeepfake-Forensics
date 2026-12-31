@@ -1,0 +1,43 @@
+import os, sys, unittest
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+import numpy as np
+from opendeepfake.ensemble_member import (ensemble_score, find_clip_model,
+                                          load_ensemble_config)
+
+
+class TestEnsembleOptional(unittest.TestCase):
+    def test_absent_clip_no_score(self):
+        old = os.environ.get("ODF_CLIP_MODEL")
+        os.environ["ODF_CLIP_MODEL"] = "off"
+        try:
+            self.assertIsNone(find_clip_model())
+            self.assertIsNone(ensemble_score(
+                [np.zeros((256, 256, 3), np.uint8)], 0.0,
+                np.zeros(1035), 0.0))
+        finally:
+            if old is None:
+                del os.environ["ODF_CLIP_MODEL"]
+            else:
+                os.environ["ODF_CLIP_MODEL"] = old
+
+    def test_missing_inputs_no_score(self):
+        self.assertIsNone(ensemble_score([], 0.0, np.zeros(1035), 0.0))
+        self.assertIsNone(ensemble_score(
+            [np.zeros((256, 256, 3), np.uint8)], None,
+            np.zeros(1035), 0.0))
+        self.assertIsNone(ensemble_score(
+            [np.zeros((256, 256, 3), np.uint8)], 0.0, None, 0.0))
+
+    def test_shipped_config_loads(self):
+        cfg = load_ensemble_config()
+        self.assertIsNotNone(cfg)
+        self.assertAlmostEqual(sum(cfg["weights"].values()), 0.9)
+        self.assertEqual(len(cfg["heads"]["clipdinoT3000"]["coef"]), 1792)
+        self.assertEqual(len(cfg["heads"]["joint"]["coef"]), 2059)
+        self.assertAlmostEqual(cfg["benchmark"]["auc"], 0.907)
+
+
+if __name__ == "__main__":
+    unittest.main()
