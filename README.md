@@ -95,7 +95,7 @@ measurement only, never training or tuning):
 | Core + CommunityForensics | ~87 MB | MIT | 0.703 |
 | Core + DINOv2-Large | ~312 MB | Apache-2.0 | 0.773 |
 | Full ensemble: core + boundary/frequency head + CLIP ViT-L/14 + DINOv2-Large + CommunityForensics | ~705 MB total | MIT / Apache-2.0 | 0.907 |
-| Full ensemble + UnivFD head (ships in `checkpoints/video_ensemble.json`, no extra download) | — | MIT | **0.916** (real-video false-flag 1/40) |
+| Full ensemble + UnivFD head (ships in `checkpoints/video_ensemble.json`, no extra download) | — | MIT | **0.916** (real-video false-flag 2/40 after dev-only recalibration, see below) |
 
 Download all three side models with one command:
 
@@ -117,9 +117,20 @@ Direct official download links (verified live 2026-12-31):
   https://github.com/WisconsinAIVision/UniversalFakeDetect/blob/main/pretrained_weights/fc_weights.pth
 
 Without the side downloads nothing breaks: the core score is exactly
-the shipped-core score above. The 0.916 figure needs the downloads,
-is FaceForensics++ c23 subset evidence only, and is not Celeb-DF
-proof. Attribution: `docs/competition/COMMUNITYFORENSICS_NOTICE.md`,
+the shipped-core score above. The 0.916 figure needs the downloads
+and is FaceForensics++ c23 subset evidence only.
+
+**Sealed Celeb-DF check (2026-12-31, 60-video subset, 30 real /
+30 fake, full ensemble, coverage 100%): AUC 0.898, EER 0.233, but
+acc@0.5 only 0.533 (TPR 0.10, TNR 0.967)** — separation transfers,
+the operating point sat too low. Celeb-DF was not used for any
+tuning. A bias-only recalibration (+0.6 on the Platt bias) was
+selected on FF++ dev only (balanced accuracy 0.828 -> 0.852);
+on the untouched FF++ benchmark balanced accuracy rose
+0.797 -> 0.825, fake detection 61.9% -> 70.0%, real false-flag
+1/40 -> 2/40, AUC/EER essentially unchanged. Direction on
+Celeb-DF should be higher TPR at some TNR cost; that is a
+prediction, not a measured Celeb-DF result, until re-run. Attribution: `docs/competition/COMMUNITYFORENSICS_NOTICE.md`,
 `docs/competition/DINOV2_NOTICE.md`, `docs/competition/UNIVFD_NOTICE.md`.
 
 القوة الكاملة للبرنامج تزداد مع التنزيلات الجانبية الاختيارية،
@@ -417,7 +428,7 @@ Judges/reviewers: the one-command demo package is
   licensed still faces for the face model). No face-swap video or
   full official-eval accuracy is claimed; the
   FaceForensics++ benchmark is a bounded 200-video subset; Celeb-DF
-  is not run yet.
+  sealed evidence is a bounded 60-video subset only (above).
 - The face score is a small trained model on still faces
   (morph/synthetic/local edits), not a face-swap video detector;
   leave-one-stratum-out generalisation to an unseen manipulation
