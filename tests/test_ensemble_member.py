@@ -37,6 +37,11 @@ class TestEnsembleOptional(unittest.TestCase):
         self.assertEqual(len(cfg["heads"]["clipdinoT3000"]["coef"]), 1792)
         self.assertEqual(len(cfg["heads"]["joint"]["coef"]), 2059)
         self.assertAlmostEqual(cfg["benchmark"]["auc"], 0.907)
+        self.assertEqual(len(cfg["univfd"]["coef"]), 768)
+        self.assertAlmostEqual(
+            cfg["univfd"]["alpha_dev_selected"], 0.15)
+        self.assertAlmostEqual(
+            cfg["univfd"]["ensemble_benchmark_auc"], 0.9159)
 
 
 if __name__ == "__main__":

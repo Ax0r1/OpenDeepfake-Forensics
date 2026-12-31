@@ -93,10 +93,16 @@ installed, heads on 144 identity-disjoint train pairs, weights/
 calibration on val pairs): dev AUC 0.904, untouched benchmark AUC
 0.907, EER 0.175, real false-flag 1/40, fake detection 63.1% at
 0.5; per family Deepfakes 0.980, FaceSwap 0.942, Face2Face 0.908,
-NeuralTextures 0.798. Still below 0.91. Bounded
+NeuralTextures 0.798. With the UnivFD linear head
+(UniversalFakeDetect, MIT) on the CLIP embedding, blend alpha 0.15
+selected on val pairs only: dev AUC 0.913, untouched benchmark
+AUC 0.916, EER 0.194, real false-flag 1/40; per family Deepfakes
+0.984, FaceSwap 0.963, Face2Face 0.918, NeuralTextures 0.799
+(weakest). UnivFD alone: dev 0.746, benchmark 0.728. Bounded
 subset, not Celeb-DF proof; see benchmarks/video_ensemble_results.json,
 benchmarks/bigmodel_results.json,
 docs/competition/DINOV2_NOTICE.md and
-docs/competition/COMMUNITYFORENSICS_NOTICE.md. AV lip-sync scores use
+docs/competition/COMMUNITYFORENSICS_NOTICE.md and
+docs/competition/UNIVFD_NOTICE.md. AV lip-sync scores use
 a constructed-clip calibration (`checkpoints/av_calibration.json`,
 offset detection only, not deepfake detection).

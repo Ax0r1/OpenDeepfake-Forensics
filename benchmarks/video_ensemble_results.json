@@ -105,5 +105,24 @@
   }
  ],
  "runtime_s_per_video_per_backbone": 2.5,
- "limits": "Below 0.91 target; NeuralTextures weakest (0.798); fake detection at 0.5 only 0.631 (calibration favours real-video protection); FF++ c23 subset only, not Celeb-DF proof; GenD (FF++-trained, MIT) not shipped: numpy inference too slow here and FF++-training contamination/licence-grey; UnivFD head not processed pending explicit approval after execution-risk warning."
+ "limits": "NeuralTextures weakest (0.799 with UnivFD); fake detection at 0.5 remains calibration-limited; EER rose 0.175 -> 0.194 with UnivFD despite higher AUC; FF++ c23 subset only, not Celeb-DF proof; optional models operator-downloaded, core unchanged without them.",
+ "univfd_member": {
+  "member": "UnivFD linear head (UniversalFakeDetect, MIT) on L2-normalised CLIP ViT-L/14 embedding",
+  "licence": "MIT (WisconsinAIVision/UniversalFakeDetect); CLIP backbone MIT",
+  "head_sha256": "477100745713bcc957beb2b40859536859b6483fd6301b3b9293151b194c7847",
+  "alpha_dev_selected": 0.15,
+  "blend": "final = (1-alpha)*ensemble_probability + alpha*sigmoid(univfd_logit)",
+  "dev_auc_alone": 0.7458,
+  "benchmark_auc_alone": 0.7278,
+  "ensemble_dev_auc": 0.9126,
+  "ensemble_benchmark_auc": 0.9159,
+  "ensemble_benchmark_eer": 0.194,
+  "real_false_flag": "1/40",
+  "family_auc": {
+   "Deepfakes": 0.9844,
+   "FaceSwap": 0.9625,
+   "Face2Face": 0.9175,
+   "NeuralTextures": 0.7994
+  }
+ }
 }

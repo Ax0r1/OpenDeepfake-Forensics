@@ -696,3 +696,22 @@ FF++-trained weights carry benchmark-contamination and
 dataset-terms risk. Full numbers:
 benchmarks/video_ensemble_results.json; checkpoint:
 checkpoints/video_ensemble.json.
+
+## UnivFD ensemble member (2026-12-31)
+
+The UnivFD linear head (UniversalFakeDetect,
+WisconsinAIVision/UniversalFakeDetect, CVPR 2023, MIT License) on
+the L2-normalised CLIP ViT-L/14 embedding was tested as an added
+ensemble member. Blend alpha 0.15 was selected on val pairs only;
+the 200-video benchmark remained measurement only. UnivFD alone:
+dev AUC 0.746, benchmark AUC 0.728 (Deepfakes 0.896, FaceSwap
+0.878, Face2Face 0.636, NeuralTextures 0.502). Ensemble with
+UnivFD: dev AUC **0.913**, untouched benchmark AUC **0.916**
+(was 0.907), real false-flag **1/40**; per family Deepfakes
+0.984, FaceSwap 0.963, Face2Face 0.918, NeuralTextures 0.799.
+Honest limits: EER rose 0.175 -> 0.194 despite the higher AUC,
+NeuralTextures remains weakest, and this is an FF++ c23 subset,
+not Celeb-DF proof. The 4 KB head ships in
+checkpoints/video_ensemble.json and runs on the existing optional
+CLIP model; without the optional models the previous path is used
+exactly. Licence/attribution: docs/competition/UNIVFD_NOTICE.md.

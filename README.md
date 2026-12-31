@@ -352,7 +352,12 @@ bundled; heads trained on 144 identity-disjoint FF++ train pairs,
 weights/calibration selected on val pairs) raises untouched
 benchmark AUC to 0.907, EER 0.175, real false-flag 1/40, fake
 detection 63.1% at 0.5 (Deepfakes 0.980, FaceSwap 0.942, Face2Face
-0.908, NeuralTextures 0.798); still below 0.91. Download members
+0.908, NeuralTextures 0.798). Adding the UnivFD linear head
+(UniversalFakeDetect, MIT) on the CLIP embedding, blend alpha 0.15
+selected on val pairs only, raises untouched benchmark AUC to
+0.916, real false-flag 1/40 (Deepfakes 0.984, FaceSwap 0.963,
+Face2Face 0.918, NeuralTextures 0.799); EER rose to 0.194 and
+NeuralTextures remains weakest. Download members
 with `scripts/download_checkpoints.py` (clip, dinov2,
 communityforensics). Not Celeb-DF proof.
 See [docs/competition/BENCHMARK_RESULTS.md](docs/competition/BENCHMARK_RESULTS.md).

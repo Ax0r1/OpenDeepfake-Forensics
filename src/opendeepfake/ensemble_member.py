@@ -18,8 +18,14 @@ selected on 16 val pairs (160 videos, dev AUC 0.904). Measured
 2026-12-31 on the untouched 200-video FF++ c23 benchmark: AUC 0.907,
 EER 0.175, real-video false-flag 1/40 at 0.5, fake detection 0.631
 at 0.5; per family Deepfakes 0.980, FaceSwap 0.942, Face2Face
-0.908, NeuralTextures 0.798. Still below 0.91 and not Celeb-DF
-proof. Runtime here ~2.5 s/video per backbone member (2 crops).
+0.908, NeuralTextures 0.798. Adding the UnivFD linear head
+(UniversalFakeDetect, MIT) on the L2-normalised CLIP embedding,
+blend alpha 0.15 selected on dev only, raises untouched benchmark
+AUC to 0.916, real false-flag 1/40, per family Deepfakes 0.984,
+FaceSwap 0.963, Face2Face 0.918, NeuralTextures 0.799; EER rose
+0.175 -> 0.194 and NeuralTextures remains weakest. Not Celeb-DF
+proof. Runtime here ~2.5 s/video per backbone member (2 crops);
+the UnivFD head is a 768-d dot product, negligible added time.
 """
 from __future__ import annotations
 import json, math, os
@@ -157,7 +163,19 @@ def ensemble_score(crops, core_z, feat_vec, cf_logit, cfg=None):
         for name, w in cfg["weights"].items():
             st = cfg["member_dev_stats"][name]
             z += w * (scores[name] - st["mu"]) / st["sd"]
-        return 1.0 / (1.0 + math.exp(
+        prob = 1.0 / (1.0 + math.exp(
             -(cfg["platt_a"] * z + cfg["platt_b"])))
+        univfd = cfg.get("univfd")
+        if univfd:
+            coef = np.asarray(univfd["coef"], dtype=np.float64)
+            if len(coef) == len(clip_emb):
+                norm = float(np.linalg.norm(clip_emb))
+                if norm > 0:
+                    logit = float((clip_emb / norm) @ coef
+                                  + univfd["bias"])
+                    alpha = float(univfd["alpha_dev_selected"])
+                    prob = ((1.0 - alpha) * prob + alpha
+                            / (1.0 + math.exp(-logit)))
+        return prob
     except Exception:
         return None
