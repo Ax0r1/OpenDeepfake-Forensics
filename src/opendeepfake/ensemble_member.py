@@ -24,7 +24,16 @@ blend alpha 0.15 selected on dev only, raises untouched benchmark
 AUC to 0.916, real false-flag 1/40, per family Deepfakes 0.984,
 FaceSwap 0.963, Face2Face 0.918, NeuralTextures 0.799; EER rose
 0.175 -> 0.194 and NeuralTextures remains weakest. Not Celeb-DF
-proof. Runtime here ~2.5 s/video per backbone member (2 crops);
+proof. Sealed Celeb-DF 60-video check: AUC 0.898 but TPR@0.5 only
+0.10, rising to 0.167 after a dev-only +0.6 Platt bias shift —
+separation transfers, the fake-side operating point sits low.
+UnivFD was then moved from the probability blend (which compressed
+scores toward ~0.35) to a standardised z-space member, weights and
+Platt/bias re-selected on dev only: dev balanced acc 0.852 -> 0.871,
+untouched benchmark 0.825 -> 0.853, TPR 0.70 -> 0.78, TNR
+0.95 -> 0.925 (cached-embedding reconstruction, like-for-like).
+Celeb-DF effect is a prediction until the sealed re-run.
+Runtime here ~2.5 s/video per backbone member (2 crops);
 the UnivFD head is a 768-d dot product, negligible added time.
 """
 from __future__ import annotations
@@ -157,7 +166,24 @@ def ensemble_score(crops, core_z, feat_vec, cf_logit, cfg=None):
             "dinoT3000": _head(cfg, "dinoT3000", dino_emb),
             "joint": _head(cfg, "joint", joint_vec),
         }
-        if any(v is None for v in scores.values()):
+        univfd = cfg.get("univfd")
+        univ_logit = None
+        if univfd:
+            coef = np.asarray(univfd["coef"], dtype=np.float64)
+            if len(coef) == len(clip_emb):
+                norm = float(np.linalg.norm(clip_emb))
+                if norm > 0:
+                    univ_logit = float((clip_emb / norm) @ coef
+                                       + univfd["bias"])
+        if "univfd" in cfg["weights"]:
+            # Standardised z-space member (dev-selected 2026-12-31).
+            # The earlier probability blend compressed every score
+            # toward the UnivFD probability (~0.35 for both classes),
+            # dragging the operating point down cross-dataset.
+            if univ_logit is None:
+                return None
+            scores["univfd"] = univ_logit
+        if any(scores.get(name) is None for name in cfg["weights"]):
             return None
         z = 0.0
         for name, w in cfg["weights"].items():
@@ -165,17 +191,11 @@ def ensemble_score(crops, core_z, feat_vec, cf_logit, cfg=None):
             z += w * (scores[name] - st["mu"]) / st["sd"]
         prob = 1.0 / (1.0 + math.exp(
             -(cfg["platt_a"] * z + cfg["platt_b"])))
-        univfd = cfg.get("univfd")
-        if univfd:
-            coef = np.asarray(univfd["coef"], dtype=np.float64)
-            if len(coef) == len(clip_emb):
-                norm = float(np.linalg.norm(clip_emb))
-                if norm > 0:
-                    logit = float((clip_emb / norm) @ coef
-                                  + univfd["bias"])
-                    alpha = float(univfd["alpha_dev_selected"])
-                    prob = ((1.0 - alpha) * prob + alpha
-                            / (1.0 + math.exp(-logit)))
+        if univfd and "univfd" not in cfg["weights"] \
+                and univ_logit is not None:
+            alpha = float(univfd["alpha_dev_selected"])
+            prob = ((1.0 - alpha) * prob + alpha
+                    / (1.0 + math.exp(-univ_logit)))
         return prob
     except Exception:
         return None

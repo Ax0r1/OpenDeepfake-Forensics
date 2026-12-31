@@ -99,7 +99,7 @@ selected on val pairs only: dev AUC 0.913, untouched benchmark
 AUC 0.916, EER 0.194, real false-flag 1/40; per family Deepfakes
 0.984, FaceSwap 0.963, Face2Face 0.918, NeuralTextures 0.799
 (weakest). UnivFD alone: dev 0.746, benchmark 0.728. Bounded
-subset. Sealed Celeb-DF 60-video subset (2026-12-31): AUC 0.898, EER 0.233, acc@0.5 0.533 (TPR 0.10/TNR 0.967) before dev-only bias recalibration (+0.6 Platt bias, selected on FF++ dev only; benchmark balanced acc 0.797->0.825, real false-flag 1/40->2/40). Full power needs the optional side
+subset. Sealed Celeb-DF 60-video subset (2026-12-31): AUC 0.898, EER 0.233, acc@0.5 0.533 (TPR 0.10/TNR 0.967); after dev-only +0.6 Platt bias recalibration, measured on the sealed subset: AUC 0.898, EER 0.233, acc@0.5 0.567 (TPR 0.167/TNR 0.967), coverage 100%. UnivFD then moved from probability blend to standardised z-space member, greedy weights/Platt/bias re-selected on FF++ dev only (dev balanced acc 0.852->0.871; untouched benchmark 0.825->0.853, TPR 0.70->0.78, TNR 0.95->0.925; cached-embedding reconstruction). Verdict band asymmetric (authentic <0.35, inconclusive 0.35-0.60). Celeb-DF effect unmeasured until sealed re-run; Celeb-DF never used for tuning. Full power needs the optional side
 downloads (core alone AUC 0.655; +CommunityForensics 0.703;
 +DINOv2-Large 0.773; full ensemble 0.907; +UnivFD head 0.916):
 one command `python scripts/download_checkpoints.py download all`

@@ -33,7 +33,10 @@ class TestEnsembleOptional(unittest.TestCase):
     def test_shipped_config_loads(self):
         cfg = load_ensemble_config()
         self.assertIsNotNone(cfg)
-        self.assertAlmostEqual(sum(cfg["weights"].values()), 0.9)
+        self.assertAlmostEqual(sum(cfg["weights"].values()), 1.2)
+        # UnivFD is a standardised z-space member, not a blend.
+        self.assertAlmostEqual(cfg["weights"]["univfd"], 0.2)
+        self.assertIn("univfd", cfg["member_dev_stats"])
         self.assertEqual(len(cfg["heads"]["clipdinoT3000"]["coef"]), 1792)
         self.assertEqual(len(cfg["heads"]["joint"]["coef"]), 2059)
         self.assertAlmostEqual(cfg["benchmark"]["auc"], 0.907)

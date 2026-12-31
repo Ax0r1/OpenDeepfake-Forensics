@@ -115,7 +115,13 @@ def fuse(modules: dict) -> dict:
     contradiction=len(strong)>1 and (max(strong)-min(strong))>=0.45
     mean_conf=sum(conf)/len(conf)
     uncertainty=clamp(0.55*spread+0.45*(1-mean_conf))
-    if contradiction or (0.40<=score<=0.60): assessment="INCONCLUSIVE"
+    # Asymmetric band: an authentic verdict needs stronger evidence
+    # than a manipulated one. Lower edge 0.35 (was 0.40) selected on
+    # FF++ dev video scores: fake-as-authentic 0.102 -> 0.078 dev,
+    # 0.163 -> 0.144 untouched benchmark, at a small rise in
+    # real-as-inconclusive. Cross-dataset scores shift low on the
+    # fake side, so low scores must not read as authentic.
+    if contradiction or (0.35<=score<=0.60): assessment="INCONCLUSIVE"
     elif score>0.60: assessment="POTENTIALLY_MANIPULATED"
     else: assessment="LIKELY_AUTHENTIC"
     return {"assessment":assessment,"score":round(score,4),

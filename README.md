@@ -123,14 +123,23 @@ and is FaceForensics++ c23 subset evidence only.
 **Sealed Celeb-DF check (2026-12-31, 60-video subset, 30 real /
 30 fake, full ensemble, coverage 100%): AUC 0.898, EER 0.233, but
 acc@0.5 only 0.533 (TPR 0.10, TNR 0.967)** — separation transfers,
-the operating point sat too low. Celeb-DF was not used for any
-tuning. A bias-only recalibration (+0.6 on the Platt bias) was
-selected on FF++ dev only (balanced accuracy 0.828 -> 0.852);
-on the untouched FF++ benchmark balanced accuracy rose
-0.797 -> 0.825, fake detection 61.9% -> 70.0%, real false-flag
-1/40 -> 2/40, AUC/EER essentially unchanged. Direction on
-Celeb-DF should be higher TPR at some TNR cost; that is a
-prediction, not a measured Celeb-DF result, until re-run. Attribution: `docs/competition/COMMUNITYFORENSICS_NOTICE.md`,
+the fake-side operating point sat too low. Celeb-DF was not used
+for any tuning. A bias-only recalibration (+0.6 on the Platt bias,
+selected on FF++ dev only) was measured on the sealed subset
+afterwards: AUC 0.898, EER 0.233, acc@0.5 0.567 (TPR 0.167,
+TNR 0.967) — still far off cross-dataset. Diagnosis: member scores
+are standardised on a fake-heavy dev split, the UnivFD probability
+blend compressed every score toward ~0.35, and dev reals score
+higher than benchmark/Celeb-DF reals, so dev caps any bias shift.
+UnivFD is now a standardised z-space member with greedy weights
+and Platt/bias re-selected on dev only: dev balanced accuracy
+0.852 -> 0.871, untouched FF++ benchmark 0.825 -> 0.853 (TPR
+0.70 -> 0.78, TNR 0.95 -> 0.925, AUC/EER 0.908/0.175 ->
+0.908/0.169, cached-embedding reconstruction). The verdict band
+is also asymmetric now (authentic only below 0.35, inconclusive
+0.35-0.60), so low-scoring fakes read INCONCLUSIVE, not authentic.
+Celeb-DF effect of both changes is a prediction, not a measured
+result, until the sealed re-run. Attribution: `docs/competition/COMMUNITYFORENSICS_NOTICE.md`,
 `docs/competition/DINOV2_NOTICE.md`, `docs/competition/UNIVFD_NOTICE.md`.
 
 القوة الكاملة للبرنامج تزداد مع التنزيلات الجانبية الاختيارية،
