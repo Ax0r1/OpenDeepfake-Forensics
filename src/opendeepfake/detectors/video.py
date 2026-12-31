@@ -245,6 +245,49 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
                         head_route = "SIM_TIGHT_CHIP"
                     else:
                         head_score, _z = predict_head(head_ck, vec)
+            # Optional members (operator-installed weights +
+            # onnxruntime): dev-calibrated fusion only when present;
+            # absent members leave the core score exactly unchanged.
+            # Tight-chip route is not fused (fusions were calibrated
+            # on scene faces). DINOv2-Large (Apache-2.0, our ridge
+            # head) takes precedence when installed -- its fusion was
+            # calibrated core+DINOv2, not core+CF+DINOv2 -- otherwise
+            # the CommunityForensics member (MIT) is used.
+            cf_logit = None
+            cf_fused = None
+            dino_score = None
+            dino_fused = None
+            if head_score is not None and head_route != "SIM_TIGHT_CHIP":
+                crops = [f["crop256"] for f in head_frames
+                         if f.get("crop256") is not None]
+                # Dev protocol: 2 crops at seconds 0 and 6 of the
+                # sampled frames (every third sampled frame).
+                proto_crops = crops[::3] if len(crops) > 2 else crops
+                try:
+                    from ..dinov2_member import (dinov2_head_score,
+                                                 fuse_dinov2)
+                    dino_score = dinov2_head_score(proto_crops)
+                    if dino_score is not None:
+                        dino_fused = fuse_dinov2(head_score, dino_score)
+                except Exception:
+                    dino_score = None
+                    dino_fused = None
+                if dino_fused is None:
+                    try:
+                        from ..community_forensics import (cf_max_logit,
+                                                           fuse_cf)
+                        cf_logit = cf_max_logit(proto_crops)
+                        if cf_logit is not None:
+                            cf_fused = fuse_cf(head_score, cf_logit)
+                    except Exception:
+                        cf_logit = None
+                        cf_fused = None
+            if dino_fused is not None:
+                head_score = dino_fused
+                head_route = "FFPP_BLEND+DINOV2"
+            elif cf_fused is not None:
+                head_score = cf_fused
+                head_route = "FFPP_BLEND+COMMUNITYFORENSICS"
             if head_score is not None:
                 score = clamp(head_score + 0.10 * temporal_term * (1 - head_score))
                 evidence_kind = "trained_model"
@@ -253,10 +296,12 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
                              * (0.55 + 0.45 * face_coverage))
                 limitations = [
                     "Video head trained on a bounded FaceForensics++ c23 "
-                    "subset (48 official train pairs, YuNet localisation), "
-                    "selected/calibrated on official val pairs; untouched "
-                    "200-video benchmark AUC 0.662. Not Celeb-DF proof. "
-                    "Evidence, not proof.",
+                    "subset (144 train pairs, YuNet localisation), "
+                    "selected/calibrated on val pairs; untouched "
+                    "200-video benchmark AUC 0.655 core, 0.773 with the "
+                    "optional DINOv2-Large member when installed (0.703 "
+                    "with CommunityForensics instead). Still below 0.90; "
+                    "not Celeb-DF proof. Evidence, not proof.",
                     "Frame sampling may miss brief manipulations between samples.",
                     "Scene cuts and camera motion raise temporal flicker legitimately."]
             elif pooled_face is not None and (len(face_scores) >= 3 or face_coverage >= 0.5):
@@ -311,6 +356,17 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
                                        else "NOT_APPLIED"),
                         "video_head_score": (round(head_score, 4)
                                              if head_score is not None else None),
+                        "communityforensics": (
+                            "APPLIED" if cf_fused is not None else "ABSENT"),
+                        "communityforensics_max_logit": (
+                            round(cf_logit, 4) if cf_logit is not None
+                            else None),
+                        "dinov2": (
+                            "APPLIED" if dino_fused is not None
+                            else "ABSENT"),
+                        "dinov2_head_score": (
+                            round(dino_score, 4) if dino_score is not None
+                            else None),
                         "pooling": pool_method,
                         "temporal_flicker": round(flicker, 4),
                         "suspicious_frames": suspicious,

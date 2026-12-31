@@ -330,16 +330,23 @@ synthetic-headshot AUC 0.977/EER 0.070, local-manipulation AUC
 0.935, 256 px diagnostic AUC 0.992; bundled 256 px sample morph
 AUC 0.982 with real-face accuracy 0.81 (was 0.905 / 0.43 before
 the recalibration); previous image heuristic on the same morph
-protocol AUC 0.113. Video path now blends a head trained on a bounded FaceForensics++
-c23 subset (48 official train pairs, YuNet localisation, val-selected;
-`scripts/train_video_head_ffpp.py`) with the simulation-trained head,
-routed by face size (tight chips use the simulation member). On the
-untouched 200-video FaceForensics++ benchmark (20 pairs, identity-
-disjoint) AUC 0.508 -> 0.617, EER 0.500 -> 0.425, fake detection
-32.5% -> 62.5%, real false-flag 47.5% (main weakness); the pure
-FF++ head reaches AUC 0.662 there but collapses the simulation
-benchmark, so it does not ship alone. Simulation benchmark stays
-AUC 0.759, EER 0.333, real false positives 2/12. Not Celeb-DF proof.
+protocol AUC 0.113. Video path blends a head trained on an expanded bounded
+FaceForensics++ c23 subset (144 train pairs, YuNet localisation,
+val-selected; `scripts/train_video_head_ffpp.py`) with the
+simulation-trained head, routed by face size (tight chips use the
+simulation member). On the untouched 200-video FaceForensics++
+benchmark (20 pairs, identity-disjoint) core AUC 0.617 -> 0.655,
+EER 0.425 -> 0.375, real false-flag 47.5% -> 35.0%, fake detection
+59.4%. An optional DINOv2-Large member (Apache-2.0, operator-
+installed 312 MB ONNX int8 + onnxruntime, never bundled; our ridge
+head trained on FF++ train pairs, core unchanged without it) raises
+benchmark AUC to 0.773, EER 0.275, real false-flag 12.5%, fake
+detection 55.6% (Deepfakes 0.844, Face2Face 0.803, FaceSwap 0.761,
+NeuralTextures 0.684); still below 0.90. Without DINOv2, an
+optional CommunityForensics member (MIT, 87 MB) raises AUC to 0.703
+but real false-flag returns to 47.5% at the 0.5 threshold.
+Download either with `scripts/download_checkpoints.py`. Not
+Celeb-DF proof.
 See [docs/competition/BENCHMARK_RESULTS.md](docs/competition/BENCHMARK_RESULTS.md).
 Judges/reviewers: the one-command demo package is
 [docs/competition/DEMO.md](docs/competition/DEMO.md) (`./scripts/demo.sh`).

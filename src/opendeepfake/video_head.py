@@ -27,7 +27,7 @@ from PIL import Image
 
 from .face_forensics import (_box_blur, _canonical_crop, _logit, _regions,
                              _sigmoid, face_features, load_checkpoint,
-                             localise_face, predict)
+                             localise_face, predict, yunet_localise)
 
 HEAD_NAME = "video_head.json"
 _cache = {}
@@ -91,68 +91,14 @@ def boundary_features(rgb, loc):
 
 BOUNDARY_DIM = 15 + 2 + 2 + 7 + 2 + 4  # 32
 
-_yunet = {"tried": False, "det": None}
-
-
 def _yunet_localise(rgb):
-    """YuNet face localisation when OpenCV is available (ml extra).
+    """Video-path YuNet localisation (tight chips rejected).
 
-    The MIT-licensed YuNet model is bundled base64 in
-    checkpoints/yunet_face_detection.json. On real video frames it is
-    far more stable than the skin-mask cascade (face coverage 1.00 vs
-    0.76 on the FaceForensics++ subsets measured 2026-12-30). Returns
-    None when OpenCV/model is unavailable or no face passes, so the
-    caller falls back to the built-in cascade; nothing is fabricated.
+    Implementation lives in face_forensics.yunet_localise; the video
+    path keeps max_width_frac=0.28 because tight face chips were
+    calibrated on the skin cascade + simulation-trained head.
     """
-    if os.environ.get("ODF_YUNET") == "off":
-        return None
-    try:
-        import base64
-        import hashlib
-        import tempfile
-
-        import cv2
-        if not _yunet["tried"]:
-            _yunet["tried"] = True
-            here = Path(__file__).resolve()
-            for cand in (here.parents[2] / "checkpoints" / "yunet_face_detection.json",
-                         Path.cwd() / "checkpoints" / "yunet_face_detection.json"):
-                if cand.is_file():
-                    data = json.loads(cand.read_text())
-                    raw = base64.b64decode(data["base64"])
-                    if hashlib.sha256(raw).hexdigest() != data["sha256"]:
-                        return None
-                    fd, path = tempfile.mkstemp(suffix=".onnx")
-                    with os.fdopen(fd, "wb") as fh:
-                        fh.write(raw)
-                    _yunet["det"] = cv2.FaceDetectorYN.create(
-                        path, "", (320, 320), 0.6, 0.3, 5000)
-                    break
-        det = _yunet["det"]
-        if det is None:
-            return None
-        H, W = rgb.shape[:2]
-        det.setInputSize((W, H))
-        _n, faces = det.detect(cv2.cvtColor(
-            np.clip(rgb, 0, 255).astype(np.uint8), cv2.COLOR_RGB2BGR))
-        if faces is None or len(faces) == 0:
-            return None
-        f = max(faces, key=lambda r: r[2] * r[3] * r[14])
-        x, y, w, h = (float(v) for v in f[:4])
-        if w < 0.04 * W or h < 0.04 * H:
-            return None
-        if w > 0.28 * W:
-            # Tight face chip: the skin cascade + simulation-trained
-            # head were calibrated there; YuNet crops shift scores.
-            return None
-        return {"box": (max(0, int(x)), max(0, int(y)),
-                        min(W, int(x + w)), min(H, int(y + h))),
-                "confidence": float(f[14]), "eye_score": 1.0,
-                "eye_verified": True, "skin_frac": 0.0, "solidity": 1.0,
-                "n_candidates": int(len(faces)), "fallback": False,
-                "yunet": True}
-    except Exception:
-        return None
+    return yunet_localise(rgb, max_width_frac=0.28)
 
 
 def frame_head_features(rgb, ck=None):
@@ -186,7 +132,18 @@ def frame_head_features(rgb, ck=None):
     if cal and max(rgb.shape[:2]) <= cal.get("max_image_side", 0) \
             and bw <= cal.get("max_box_width", 0):
         score = _sigmoid(_logit(score) + float(cal["logit_offset"]))
+    # Canonical crop retained only when an optional member
+    # (DINOv2-Large or CommunityForensics) is installed.
+    crop256 = None
+    try:
+        from .community_forensics import find_model as _cf_model
+        from .dinov2_member import find_model as _dino_model
+        if _dino_model() is not None or _cf_model() is not None:
+            crop256 = _canonical_crop(rgb, loc["box"], 256).astype(np.uint8)
+    except Exception:
+        crop256 = None
     return {"vector310": vector[:310], "boundary": boundary_features(rgb, loc),
+            "crop256": crop256,
             "face_score": float(score), "mlp_score": float(pred["mlp_score"]),
             "member_std": float(pred["member_score_std"]),
             "face_result": {"face_found": True, "score": float(score),

@@ -5,6 +5,18 @@ Weights are NEVER committed to this repository. DeepfakeBench weights are
 CC BY-NC 4.0: non-commercial research only, and only usable in a
 competition if its rules allow non-commercial pretrained weights.
 Requires explicit licence acknowledgement flag.
+
+CommunityForensics (Park & Owens, CVPR 2025) weights/code are MIT:
+redistribution allowed with the copyright/permission notice retained
+(docs/competition/COMMUNITYFORENSICS_NOTICE.md). The ONNX export used
+here is the corrected buildborderless repackaging of the official
+OwensLab/commfor-model-384 weights; verify the printed SHA-256.
+
+DINOv2-Large (facebook/dinov2-large) is Apache-2.0
+(docs/competition/DINOV2_NOTICE.md). The ONNX int8 export used here
+is onnx-community/dinov2-large onnx/model_int8.onnx (311,580,425
+bytes, sha256 148c5b2d1b4c4313641561be3e32697a501b4ff760784076ca783
+44488b534eb); verify the printed SHA-256 matches.
 """
 import argparse, hashlib, json, sys, urllib.request
 from pathlib import Path
@@ -16,6 +28,14 @@ CATALOG = {
  "efficientnet-b4": {"file": "deepfakebench/effnb4_best.pth", "size_mb": 71.0,
    "license": "CC BY-NC 4.0", "source": "DeepfakeBench (FF++ c23)",
    "url": "https://huggingface.co/ADPer/verity-weights/resolve/main/deepfakebench/effnb4_best.pth"},
+ "communityforensics": {"file": "communityforensics/model.onnx", "size_mb": 87.4,
+   "license": "MIT", "source": "CommunityForensics (Park & Owens, CVPR 2025); "
+   "OwensLab/commfor-model-384 weights, buildborderless ONNX export",
+   "url": "https://huggingface.co/buildborderless/CommunityForensics-DeepfakeDet-ViT/resolve/main/onnx/model.onnx"},
+ "dinov2": {"file": "dinov2/model_int8.onnx", "size_mb": 311.6,
+   "license": "Apache-2.0", "source": "DINOv2-Large "
+   "(facebook/dinov2-large); onnx-community ONNX int8 export",
+   "url": "https://huggingface.co/onnx-community/dinov2-large/resolve/main/onnx/model_int8.onnx"},
 }
 
 def main():
@@ -30,17 +50,28 @@ def main():
         print(json.dumps(CATALOG, indent=2)); return 0
     if not a.name:
         print("name required"); return 2
-    if not a.accept_noncommercial_license:
+    info = CATALOG[a.name]
+    if info["license"] not in ("MIT", "Apache-2.0") \
+            and not a.accept_noncommercial_license:
         print("REFUSED: pass --accept-noncommercial-license after checking "
               "CC BY-NC 4.0 and your competition rules."); return 2
-    info = CATALOG[a.name]; out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
-    dest = out / Path(info["file"]).name
+    out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
+    dest = out / info["file"]
+    dest.parent.mkdir(parents=True, exist_ok=True)
     print(f"Downloading {a.name} ({info['size_mb']} MB, {info['license']}) ...")
     urllib.request.urlretrieve(info["url"], dest)
     h = hashlib.sha256(dest.read_bytes()).hexdigest()
-    meta = {**info, "sha256": h, "path": str(dest),
-            "note": "state_dict checkpoint: convert/wrap to TorchScript with "
-                    "scripts/convert_checkpoint.py before ODF_CHECKPOINT_* use"}
+    note = ("ONNX model: optional video member, needs onnxruntime "
+            "(pip install -e '.[cf]'); MIT notice in "
+            "docs/competition/COMMUNITYFORENSICS_NOTICE.md"
+            if a.name == "communityforensics" else
+            "ONNX model: optional video member, needs onnxruntime "
+            "(pip install -e '.[cf]'); Apache-2.0 notice in "
+            "docs/competition/DINOV2_NOTICE.md"
+            if a.name == "dinov2" else
+            "state_dict checkpoint: convert/wrap to TorchScript with "
+            "scripts/convert_checkpoint.py before ODF_CHECKPOINT_* use")
+    meta = {**info, "sha256": h, "path": str(dest), "note": note}
     (out / (a.name + ".json")).write_text(json.dumps(meta, indent=2))
     print(json.dumps(meta, indent=2)); return 0
 

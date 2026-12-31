@@ -66,6 +66,24 @@ class TestFaceFrontEnd(unittest.TestCase):
             self.assertFalse(out["face_found"], out)
             self.assertIsNone(out["score"])
 
+    def test_yunet_fallback_blank_and_env_off(self):
+        # Optional YuNet fallback must never invent a face on a blank
+        # image, and ODF_YUNET=off disables it entirely (core stays
+        # dependency-free without OpenCV).
+        import os
+        from opendeepfake.face_forensics import yunet_localise
+        rgb = np.full((256, 256, 3), 128.0, dtype=np.float32)
+        self.assertIsNone(yunet_localise(rgb, max_width_frac=1.0))
+        old = os.environ.get("ODF_YUNET")
+        os.environ["ODF_YUNET"] = "off"
+        try:
+            self.assertIsNone(yunet_localise(rgb, max_width_frac=1.0))
+        finally:
+            if old is None:
+                del os.environ["ODF_YUNET"]
+            else:
+                os.environ["ODF_YUNET"] = old
+
     def test_skin_mask_shape(self):
         rgb = np.tile([210.0, 170, 140], (64, 64, 1)).astype(np.float32)
         self.assertEqual(skin_mask(rgb).shape, (64, 64))

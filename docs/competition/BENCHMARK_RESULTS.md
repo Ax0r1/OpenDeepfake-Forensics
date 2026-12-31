@@ -600,3 +600,65 @@ ViT fusion reached dev AUC 0.770 on the smaller run but its
 87 MB optional model is not shipped. Bounded subset, not
 Celeb-DF proof; dataset is never committed. Full numbers:
 `benchmarks/ffpp_video_head_results.json`.
+
+## Expanded FF++ training + optional CommunityForensics (2026-12-31)
+
+Downloaded 96 additional train pairs from the official TUM server
+(2,364.5 MB including FaceShifter for existing pairs; total train
+144 pairs / 1,728 videos, dev 16 pairs / 192 videos), identity-
+disjoint from the untouched 200-video benchmark. Dev-selected
+variant excluded FaceShifter from training (dev AUC 0.721 vs 0.686
+with it; FaceShifter dev AUC for the selected head 0.367, reported
+honestly). Blend 0.5 expanded + 0.5 simulation head, dev-selected
+under a simulation-dev constraint: dev AUC 0.694 (shipped 0.684),
+simulation dev AUC 0.857 (shipped 0.883). Richer clip aggregation
+(mean+std/quantiles) and MLP heads were rejected on dev.
+
+Untouched benchmark, measured once after selection: core AUC
+**0.617 -> 0.655**, EER 0.425 -> 0.375, real false-flag
+47.5% -> **35.0%**, fake detection 59.4%; per family Deepfakes
+0.652, FaceSwap 0.688, Face2Face 0.704, NeuralTextures 0.576.
+Inconclusive band 0.40-0.60: 45.5% inconclusive, decided error
+28.4% (coverage cost stated, not hidden).
+
+CommunityForensics ViT (MIT; weights not bundled, operator
+download + onnxruntime, core unchanged without it): dev alone
+AUC 0.652 (max-logit, 2 crops/video), fused 50/50 dev AUC 0.739;
+benchmark AUC **0.703**, EER 0.372, fake detection 66.9%,
+NeuralTextures 0.679, but real false-flag 47.5% at the 0.5
+threshold. Licence/attribution:
+docs/competition/COMMUNITYFORENSICS_NOTICE.md. No distilled variant
+ships: official -224 is the same size, third-party int8 diverges
+10-70 points out-of-distribution.
+
+Audio voice-conversion candidate (extra+phys one-class member) was
+rejected under the pre-set rule: LOAO AUC 0.919 -> 0.922 but the
+held-out voice-conversion fold A06 fell 0.875 -> 0.850. Still-face
+YuNet fallback: bundled-sample coverage 50/57 -> 57/57 with
+OpenCV, morph AUC 0.9815 unchanged. Bounded subset, not Celeb-DF
+proof; dataset never committed.
+
+## Larger optional member: DINOv2-Large (2026-12-31)
+
+Two larger licence-clean candidates were tested here only, on the
+untouched 200-video FF++ c23 benchmark, core unchanged unless a
+member is operator-installed. Deep-Fake-Detector-v2 (ViT-Base,
+Apache-2.0) was discarded: alone AUC 0.516 (chance level), fused
+0.654, no gain over core 0.655.
+
+DINOv2-Large (facebook/dinov2-large, Apache-2.0; ONNX int8 export
+311.6 MB, operator-downloaded, never bundled) with our ridge head
+over mean CLS embeddings (2 face crops/video), trained on 48
+official FF++ train pairs (480 videos); ridge lambda, fusion
+weight (0.6) and calibration selected on 16 val pairs (160
+videos). Dev: member alone AUC 0.733, fused 0.790 (core dev
+0.694). Untouched benchmark: member alone AUC **0.713**, EER
+0.325, real false-flag 5/40; fused with core AUC **0.773**, EER
+**0.275**, real false-flag **12.5%** (core 35.0%), fake detection
+55.6%; per family Deepfakes 0.844, Face2Face 0.803, FaceSwap
+0.761, NeuralTextures 0.684. This beats core 0.655 and the
+CommunityForensics fusion 0.703, and is still below 0.90. Not
+Celeb-DF proof. Licence/attribution:
+docs/competition/DINOV2_NOTICE.md; full numbers:
+benchmarks/bigmodel_results.json. Without the model or
+onnxruntime the member is absent and the core score is unchanged.

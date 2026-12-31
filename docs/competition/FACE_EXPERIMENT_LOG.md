@@ -209,3 +209,18 @@ morph/synthetic/local AUC by 0.003-0.078. A same-seed shipped-recipe
 retrain does not reproduce the shipped members (W1 correlation
 ~0.45-0.53), so retrain comparisons are confounded until that
 drift is resolved; the recalibration above avoids retraining.
+
+## YuNet still-image fallback (2026-12-31)
+
+Coverage, not ranking, was the still-face binding constraint
+(eval Syn-Vis scored 14/35). YuNet (MIT, already bundled for video)
+is now a still-path fallback when the skin cascade fails its gate
+and OpenCV is present; without OpenCV the path is unchanged.
+Dev probe: 83/83 gate-failed dev faces recovered (Syn-Vis 23/23,
+FairFace 56/56, FFHQ 4/4), dev synthetic AUC 0.9853 -> 0.9867 with
+coverage 146/229 -> 229/229 on that protocol. Bundled sample with
+OpenCV: coverage 50/57 -> 57/57, morph AUC 0.9815 unchanged,
+synthetic AUC 0.9134 (scored-only) -> 0.8889 (all 39 scored; the
+previously unscored synthetic faces are harder, so the two numbers
+are not like-for-like). Local-manipulation TPR weakness is a
+calibration/stratum-shift problem and is not addressed by coverage.

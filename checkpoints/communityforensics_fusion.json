@@ -1,0 +1,13 @@
+{
+  "w_cf": 0.5,
+  "head_mu": 0.109981,
+  "head_sd": 0.777349,
+  "cf_mu": -2.530707,
+  "cf_sd": 2.089718,
+  "platt_a": 1.418883,
+  "platt_b": 0.146397,
+  "protocol": "FF++ c23 dev pairs (160 videos, 4 families), 2 face crops/video, CF max-logit; weight/calibration dev-selected",
+  "dev_auc": 0.7388,
+  "model": "CommunityForensics ViT (MIT), operator-installed ONNX, not bundled",
+  "limits": "Optional member; absent model leaves core score unchanged. Not Celeb-DF proof."
+}

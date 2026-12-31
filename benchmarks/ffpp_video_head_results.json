@@ -130,5 +130,148 @@
     "synthetic_auc": 0.9134,
     "real_acc": 0.8095,
     "runtime_s": 7.2
+  },
+  "expanded_2026_12_31": {
+    "method": "Expanded FF++ c23 training: 96 additional train pairs downloaded from official TUM server (2,364.5 MB incl FaceShifter for existing pairs; total train 144 pairs/1,728 videos, dev 16 pairs/192 videos), identity-disjoint from benchmark. Dev-selected variant excluded FaceShifter from training. Blend 0.5 expanded head + 0.5 simulation head, dev-selected under sim-dev constraint. Optional CommunityForensics (MIT) fusion w=0.5 dev-selected/calibrated, 2 crops/video max-logit.",
+    "download_mb": 2364.5,
+    "train_pairs": 144,
+    "train_videos": 1728,
+    "dev_pairs": 16,
+    "candidate_pure_dev4": {
+      "auc": 0.7244,
+      "eer": 0.3125,
+      "real_fp": "1/32",
+      "real_false_flag_rate": 0.0312,
+      "fake_det": 0.3828,
+      "family_auc": {
+        "Deepfakes": 0.7773,
+        "Face2Face": 0.7891,
+        "FaceSwap": 0.7432,
+        "NeuralTextures": 0.5879
+      }
+    },
+    "candidate_pure_sim_dev": {
+      "auc": 0.6925,
+      "eer": 0.3597,
+      "real_fp": "0/28",
+      "real_false_flag_rate": 0.0,
+      "fake_det": 0.058,
+      "family_auc": {
+        "blend": 0.7311,
+        "inner_edit": 0.6027,
+        "morph_anim": 0.6994,
+        "self_blend": 0.7589,
+        "splice": 0.7038,
+        "synthetic_anim": 0.5867
+      }
+    },
+    "blend_dev4": {
+      "auc": 0.6938,
+      "eer": 0.3711,
+      "real_false_flag_rate": 0.2188,
+      "fake_det": 0.5703,
+      "family_auc": {
+        "Deepfakes": 0.749,
+        "Face2Face": 0.7305,
+        "FaceSwap": 0.6963,
+        "NeuralTextures": 0.5996
+      }
+    },
+    "blend_sim_dev": {
+      "auc": 0.8566,
+      "eer": 0.2805,
+      "real_false_flag_rate": 0.2143,
+      "fake_det": 0.6957,
+      "family_auc": {
+        "blend": 0.8424,
+        "inner_edit": 0.75,
+        "morph_anim": 0.8929,
+        "self_blend": 0.9554,
+        "splice": 0.8172,
+        "synthetic_anim": 0.9337
+      }
+    },
+    "cf_dev": {
+      "alone_max_auc": 0.6516,
+      "alone_mean_auc": 0.6272,
+      "fused_dev_auc": 0.7388,
+      "family_auc_mean": {
+        "Deepfakes": 0.7031,
+        "Face2Face": 0.5791,
+        "FaceSwap": 0.5938,
+        "NeuralTextures": 0.6328
+      }
+    },
+    "benchmark_untouched_before": {
+      "auc": 0.6173,
+      "eer": 0.425,
+      "real_fp": "19/40",
+      "real_false_flag_rate": 0.475,
+      "fake_det": 0.625,
+      "family_auc": {
+        "Deepfakes": 0.6562,
+        "Face2Face": 0.6131,
+        "FaceSwap": 0.625,
+        "NeuralTextures": 0.575
+      },
+      "band_0.4_0.6": {
+        "inconclusive": 0.425,
+        "decided_error": 0.3043
+      },
+      "band_0.35_0.65": {
+        "inconclusive": 0.575,
+        "decided_error": 0.2588
+      }
+    },
+    "benchmark_untouched_core": {
+      "auc": 0.6552,
+      "eer": 0.375,
+      "real_fp": "14/40",
+      "real_false_flag_rate": 0.35,
+      "fake_det": 0.5938,
+      "family_auc": {
+        "Deepfakes": 0.6519,
+        "Face2Face": 0.7044,
+        "FaceSwap": 0.6881,
+        "NeuralTextures": 0.5763
+      },
+      "band_0.4_0.6": {
+        "inconclusive": 0.455,
+        "decided_error": 0.2844
+      },
+      "band_0.35_0.65": {
+        "inconclusive": 0.67,
+        "decided_error": 0.2121
+      }
+    },
+    "benchmark_untouched_plus_cf_optional": {
+      "auc": 0.7025,
+      "eer": 0.3719,
+      "real_fp": "19/40",
+      "real_false_flag_rate": 0.475,
+      "fake_det": 0.6687,
+      "family_auc": {
+        "Deepfakes": 0.7094,
+        "Face2Face": 0.7225,
+        "FaceSwap": 0.6987,
+        "NeuralTextures": 0.6794
+      },
+      "band_0.4_0.6": {
+        "inconclusive": 0.275,
+        "decided_error": 0.3241
+      },
+      "band_0.35_0.65": {
+        "inconclusive": 0.395,
+        "decided_error": 0.2727
+      }
+    },
+    "cf_alone_benchmark_auc": 0.635,
+    "rejected": [
+      "richer clip aggregation (mean+std/quantiles) dev AUC 0.694 vs mean 0.720",
+      "MLP head dev AUC <=0.684",
+      "FaceShifter-inclusive training dev AUC 0.686 vs 0.721 without",
+      "audio extra+phys one-class member: LOAO AUC 0.919->0.922 but VC fold A06 0.875->0.850, below pre-set keep rule"
+    ],
+    "limits": "Bounded FF++ c23 subset, not Celeb-DF proof. CF weights not bundled (87 MB, MIT, operator download). Real-video false-flag remains high with CF fusion at 0.5 threshold (47.5%) despite AUC gain; core head 35%."
   }
 }

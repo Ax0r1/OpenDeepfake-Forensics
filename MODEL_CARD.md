@@ -68,19 +68,28 @@ Celeb-DF is sealed eval-only there).
 
 Video path: a blend of two logistic heads over clip-mean face vector
 + blending-boundary features + temporal spread
-(`checkpoints/video_head.json`): 0.6 FaceForensics++ c23 head
-(48 official train pairs / 480 videos, YuNet localisation bundled
-base64 MIT model, selected/calibrated on 16 official val pairs;
-`scripts/train_video_head_ffpp.py`) + 0.4 simulation-trained head
+(`checkpoints/video_head.json`): 0.5 expanded FaceForensics++ c23
+head (144 train pairs / 1,728 videos, YuNet localisation bundled
+base64 MIT model, selected/calibrated on 16 val pairs;
+`scripts/train_video_head_ffpp.py`) + 0.5 simulation-trained head
 (`scripts/train_video_head.py`), routed by mean face width
 (>=0.28 of frame = tight chip -> simulation member alone).
 Untouched 200-video FaceForensics++ benchmark (identity-disjoint):
-AUC 0.508 -> 0.617, EER 0.500 -> 0.425, fake detection 62.5%,
-real false-flag 47.5%; per family Deepfakes 0.656, FaceSwap 0.625,
-Face2Face 0.613, NeuralTextures 0.575. Pure FF++ head: AUC 0.662
-there but simulation benchmark collapses 0.759 -> 0.389, so the
-blend ships. Simulation benchmark (`scripts/video_quick.py`)
-stays AUC 0.759, EER 0.333, real FP 2/12. Bounded subset, not
-Celeb-DF proof; see benchmarks/ffpp_video_head_results.json. AV lip-sync scores use
+core AUC 0.617 -> 0.655, EER 0.425 -> 0.375, fake detection 59.4%,
+real false-flag 47.5% -> 35.0%; per family Deepfakes 0.652,
+FaceSwap 0.688, Face2Face 0.704, NeuralTextures 0.576. Optional
+CommunityForensics member (MIT, operator-installed, not bundled):
+benchmark AUC 0.703, NeuralTextures 0.679, fake detection 66.9%,
+real false-flag 47.5% at 0.5. Optional DINOv2-Large member
+(Apache-2.0, operator-installed 312 MB ONNX int8, not bundled; our
+ridge head on CLS embeddings trained on 48 FF++ train pairs,
+fusion/calibration on val pairs; takes precedence over
+CommunityForensics when installed): member alone AUC 0.713, fused
+benchmark AUC 0.773, EER 0.275, real false-flag 12.5% (5/40), fake
+detection 55.6%; per family Deepfakes 0.844, Face2Face 0.803,
+FaceSwap 0.761, NeuralTextures 0.684. Still below 0.90. Bounded
+subset, not Celeb-DF proof; see benchmarks/bigmodel_results.json,
+docs/competition/DINOV2_NOTICE.md and
+docs/competition/COMMUNITYFORENSICS_NOTICE.md. AV lip-sync scores use
 a constructed-clip calibration (`checkpoints/av_calibration.json`,
 offset detection only, not deepfake detection).

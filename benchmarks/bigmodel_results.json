@@ -1,0 +1,169 @@
+{
+ "core": {
+  "dev": {
+   "n": 160,
+   "auc": 0.6938,
+   "eer": 0.3711,
+   "real_fp": "7/32",
+   "real_false_flag": 0.2188,
+   "fake_det": 0.5703,
+   "family_auc": {
+    "Deepfakes": 0.749,
+    "FaceSwap": 0.6963,
+    "Face2Face": 0.7305,
+    "NeuralTextures": 0.5996
+   }
+  },
+  "benchmark": {
+   "n": 200,
+   "auc": 0.6542,
+   "eer": 0.375,
+   "real_fp": "14/40",
+   "real_false_flag": 0.35,
+   "fake_det": 0.5938,
+   "family_auc": {
+    "Deepfakes": 0.6519,
+    "FaceSwap": 0.6863,
+    "Face2Face": 0.7025,
+    "NeuralTextures": 0.5763
+   }
+  }
+ },
+ "dfd2_vitbase": {
+  "alone_dev": {
+   "n": 160,
+   "auc": 0.5425,
+   "eer": 0.4961,
+   "real_fp": "16/32",
+   "real_false_flag": 0.5,
+   "fake_det": 0.5469,
+   "family_auc": {
+    "Deepfakes": 0.5791,
+    "FaceSwap": 0.4307,
+    "Face2Face": 0.5654,
+    "NeuralTextures": 0.5947
+   }
+  },
+  "alone_benchmark": {
+   "n": 200,
+   "auc": 0.5164,
+   "eer": 0.4938,
+   "real_fp": "23/40",
+   "real_false_flag": 0.575,
+   "fake_det": 0.6125,
+   "family_auc": {
+    "Deepfakes": 0.6225,
+    "FaceSwap": 0.4156,
+    "Face2Face": 0.485,
+    "NeuralTextures": 0.5425
+   }
+  },
+  "fusion_params": {
+   "w_member": 0.1,
+   "dev_auc_fused": 0.6975,
+   "core_mu": -0.02809412678774633,
+   "core_sd": 0.5609220664835011,
+   "mem_mu": -0.02695546210743487,
+   "mem_sd": 1.0050562186566152,
+   "platt_a": 0.9199610087655404,
+   "platt_b": 0.177904267751075
+  },
+  "fused_dev": {
+   "n": 160,
+   "auc": 0.6975,
+   "eer": 0.375,
+   "real_fp": "10/32",
+   "real_false_flag": 0.3125,
+   "fake_det": 0.6016,
+   "family_auc": {
+    "Deepfakes": 0.7607,
+    "FaceSwap": 0.6895,
+    "Face2Face": 0.7314,
+    "NeuralTextures": 0.6084
+   }
+  },
+  "fused_benchmark": {
+   "n": 200,
+   "auc": 0.6538,
+   "eer": 0.3688,
+   "real_fp": "15/40",
+   "real_false_flag": 0.375,
+   "fake_det": 0.6375,
+   "family_auc": {
+    "Deepfakes": 0.6613,
+    "FaceSwap": 0.6713,
+    "Face2Face": 0.7006,
+    "NeuralTextures": 0.5819
+   }
+  }
+ },
+ "dinov2_large_head": {
+  "alone_dev": {
+   "n": 160,
+   "auc": 0.7329,
+   "eer": 0.2812,
+   "real_fp": "9/32",
+   "real_false_flag": 0.2812,
+   "fake_det": 0.7266,
+   "family_auc": {
+    "Deepfakes": 0.8682,
+    "FaceSwap": 0.6895,
+    "Face2Face": 0.7393,
+    "NeuralTextures": 0.6348
+   }
+  },
+  "alone_benchmark": {
+   "n": 200,
+   "auc": 0.7125,
+   "eer": 0.325,
+   "real_fp": "5/40",
+   "real_false_flag": 0.125,
+   "fake_det": 0.3875,
+   "family_auc": {
+    "Deepfakes": 0.815,
+    "FaceSwap": 0.6544,
+    "Face2Face": 0.73,
+    "NeuralTextures": 0.6506
+   }
+  },
+  "fusion_params": {
+   "w_member": 0.6,
+   "dev_auc_fused": 0.7903,
+   "core_mu": -0.02809412678774633,
+   "core_sd": 0.5609220664835011,
+   "mem_mu": 0.030156976664271674,
+   "mem_sd": 0.11587717310669797,
+   "platt_a": 1.9044308614366634,
+   "platt_b": 0.47638200841706896
+  },
+  "fused_dev": {
+   "n": 160,
+   "auc": 0.7903,
+   "eer": 0.3047,
+   "real_fp": "9/32",
+   "real_false_flag": 0.2812,
+   "fake_det": 0.6875,
+   "family_auc": {
+    "Deepfakes": 0.9092,
+    "FaceSwap": 0.7744,
+    "Face2Face": 0.8105,
+    "NeuralTextures": 0.667
+   }
+  },
+  "fused_benchmark": {
+   "n": 200,
+   "auc": 0.7728,
+   "eer": 0.275,
+   "real_fp": "5/40",
+   "real_false_flag": 0.125,
+   "fake_det": 0.5563,
+   "family_auc": {
+    "Deepfakes": 0.8438,
+    "FaceSwap": 0.7612,
+    "Face2Face": 0.8025,
+    "NeuralTextures": 0.6837
+   }
+  },
+  "ridge_lambda": 3000
+ }
+}

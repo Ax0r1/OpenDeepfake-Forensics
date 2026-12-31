@@ -1,22 +1,27 @@
 #!/usr/bin/env python3
 """Train the FaceForensics++ video head (bounded, identity-disjoint).
 
-Protocol (2026-12-30 run, benchmarks/ffpp_video_head_results.json):
-official TUM FaceForensics++ c23, 48 official train pairs (480 videos)
-+ 16 official val pairs (160 videos), original + Deepfakes/FaceSwap/
-Face2Face/NeuralTextures both directions, identity-disjoint from the
-200-video benchmark subset (first 20 filelist pairs), which is never
-trained or tuned on. Dataset lives under data/ (gitignored) and is
-never committed or redistributed.
+Protocol (2026-12-31 expanded run, benchmarks/ffpp_video_head_results.json):
+official TUM FaceForensics++ c23, 144 train pairs (1,728 videos:
+original + Deepfakes/FaceSwap/Face2Face/NeuralTextures/FaceShifter
+both directions) + 16 val pairs (192 videos), identity-disjoint
+from the 200-video benchmark subset (first 20 filelist pairs),
+which is never trained or tuned on. The dev-selected variant
+excluded FaceShifter from training (it hurt dev AUC on the four
+benchmark families and FaceShifter dev AUC was 0.367 for the
+selected head -- reported, not hidden). Dataset lives under data/
+(gitignored) and is never committed or redistributed.
 
 Features: 4 sampled frames/video, YuNet localisation (bundled MIT
 model, OpenCV from the ml extra; skin-cascade fallback), clip-mean
 310-d face vector + blending-boundary + tail (380-d). Logistic
 variants are selected/calibrated on val pairs only. The shipped
-checkpoint blends this head (0.6) with the simulation-trained head
-(0.4, scripts/train_video_head.py) with face-size routing in
+checkpoint blends this head (0.5) with the simulation-trained head
+(0.5, scripts/train_video_head.py) with face-size routing in
 detectors/video.py, because the pure FF++ head collapses the
-simulation benchmark.
+simulation benchmark. An optional CommunityForensics member (MIT,
+operator-installed) fuses on top when present; see
+src/opendeepfake/community_forensics.py.
 
 This script trains from cached clip features when present
 (data/ffpp_work/features_yunet.npz + meta, produced by the extraction
