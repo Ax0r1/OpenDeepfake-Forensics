@@ -306,7 +306,7 @@ Builds a 60-clip simulation benchmark from the bundled held-out
 face sample (4 manipulation families, compression/resolution
 degradation, inconclusive band) plus constructed-clip AV lip-sync
 calibration, and scores it through the real video path. CPU only,
-no download, about 2 minutes. Simulation only — not
+no download, a few minutes. Simulation only — not
 Celeb-DF/FaceForensics++ face-swap proof; see
 [docs/competition/BENCHMARK_RESULTS.md](docs/competition/BENCHMARK_RESULTS.md).
 
@@ -330,8 +330,16 @@ synthetic-headshot AUC 0.977/EER 0.070, local-manipulation AUC
 0.935, 256 px diagnostic AUC 0.992; bundled 256 px sample morph
 AUC 0.982 with real-face accuracy 0.81 (was 0.905 / 0.43 before
 the recalibration); previous image heuristic on the same morph
-protocol AUC 0.113. Not a FaceForensics++/Celeb-DF face-swap video
-benchmark (not run; needs licensed data).
+protocol AUC 0.113. Video path now blends a head trained on a bounded FaceForensics++
+c23 subset (48 official train pairs, YuNet localisation, val-selected;
+`scripts/train_video_head_ffpp.py`) with the simulation-trained head,
+routed by face size (tight chips use the simulation member). On the
+untouched 200-video FaceForensics++ benchmark (20 pairs, identity-
+disjoint) AUC 0.508 -> 0.617, EER 0.500 -> 0.425, fake detection
+32.5% -> 62.5%, real false-flag 47.5% (main weakness); the pure
+FF++ head reaches AUC 0.662 there but collapses the simulation
+benchmark, so it does not ship alone. Simulation benchmark stays
+AUC 0.759, EER 0.333, real false positives 2/12. Not Celeb-DF proof.
 See [docs/competition/BENCHMARK_RESULTS.md](docs/competition/BENCHMARK_RESULTS.md).
 Judges/reviewers: the one-command demo package is
 [docs/competition/DEMO.md](docs/competition/DEMO.md) (`./scripts/demo.sh`).
@@ -342,7 +350,8 @@ Judges/reviewers: the one-command demo package is
   CIFAKE 32x32 AI-generated-vs-real images, not faces; openly
   licensed still faces for the face model). No face-swap video or
   full official-eval accuracy is claimed; the
-  FaceForensics++/Celeb-DF benchmark is not run yet.
+  FaceForensics++ benchmark is a bounded 200-video subset; Celeb-DF
+  is not run yet.
 - The face score is a small trained model on still faces
   (morph/synthetic/local edits), not a face-swap video detector;
   leave-one-stratum-out generalisation to an unseen manipulation

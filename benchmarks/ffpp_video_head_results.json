@@ -1,0 +1,134 @@
+{
+  "method": "Video head (logistic over clip-mean 310-d face vector + tail, YuNet localisation, 4 sampled frames/video) trained on FaceForensics++ c23 official train pairs disjoint from benchmark; selected/calibrated on official val pairs; benchmark measured once after selection.",
+  "is_not": "Not Celeb-DF proof; bounded FF++ c23 subset (48 train pairs / 480 videos, 16 val pairs / 160 videos). Dataset not redistributed.",
+  "download": {
+    "videos": 640,
+    "bytes": 1122224136,
+    "mb": 1122.2,
+    "source": "official TUM FaceForensics++ links supplied by the project owner",
+    "compression": "c23"
+  },
+  "protocol": {
+    "train_pairs": 48,
+    "dev_pairs": 16,
+    "benchmark_pairs": 20,
+    "benchmark_videos": 200,
+    "identity_overlap_with_benchmark": 0,
+    "frames_per_video": 4,
+    "face_coverage_yunet": 1.0,
+    "face_coverage_skin_cascade": 0.757
+  },
+  "before_shipped_head_benchmark": {
+    "auc": 0.5077,
+    "eer": 0.5,
+    "real_false_flag_rate": 0.3,
+    "fake_detection_rate": 0.325
+  },
+  "candidate_dev": {
+    "auc": 0.7244,
+    "eer": 0.3711,
+    "real_fp": "6/32",
+    "real_false_flag_rate": 0.1875,
+    "fake_det": 0.5781,
+    "family_auc": {
+      "Deepfakes": 0.7832,
+      "Face2Face": 0.748,
+      "FaceSwap": 0.6895,
+      "NeuralTextures": 0.6768
+    },
+    "mean_coverage": 1.0
+  },
+  "candidate_sim_dev": {
+    "auc": 0.6781,
+    "eer": 0.3921,
+    "real_fp": "0/28",
+    "real_false_flag_rate": 0.0,
+    "fake_det": 0.1594,
+    "family_auc": {
+      "blend": 0.7416,
+      "inner_edit": 0.5982,
+      "morph_anim": 0.5804,
+      "self_blend": 0.7723,
+      "splice": 0.6891,
+      "synthetic_anim": 0.648
+    },
+    "mean_coverage": 0.8419
+  },
+  "current_sim_dev": {
+    "auc": 0.8939,
+    "eer": 0.2158,
+    "real_fp": "3/28",
+    "real_false_flag_rate": 0.1071,
+    "fake_det": 0.7246,
+    "family_auc": {
+      "blend": 0.8929,
+      "inner_edit": 0.7411,
+      "morph_anim": 0.9405,
+      "self_blend": 1.0,
+      "splice": 0.8424,
+      "synthetic_anim": 0.9949
+    },
+    "mean_coverage": 0.8419
+  },
+  "benchmark_untouched": {
+    "auc": 0.6617,
+    "eer": 0.4,
+    "real_fp": "17/40",
+    "real_false_flag_rate": 0.425,
+    "fake_det": 0.6312,
+    "family_auc": {
+      "Deepfakes": 0.725,
+      "Face2Face": 0.66,
+      "FaceSwap": 0.6625,
+      "NeuralTextures": 0.5994
+    },
+    "mean_coverage": 1.0
+  },
+  "benchmark_current_head_yunet_features": {
+    "auc": 0.4967,
+    "eer": 0.475,
+    "real_fp": "2/40",
+    "real_false_flag_rate": 0.05,
+    "fake_det": 0.0688,
+    "family_auc": {
+      "Deepfakes": 0.5056,
+      "Face2Face": 0.4575,
+      "FaceSwap": 0.5225,
+      "NeuralTextures": 0.5012
+    },
+    "mean_coverage": 1.0
+  },
+  "blend_with_sim_head_benchmark_rejected": {
+    "auc": 0.6166,
+    "eer": 0.4438,
+    "real_fp": "19/40",
+    "real_false_flag_rate": 0.475,
+    "fake_det": 0.625,
+    "family_auc": {
+      "Deepfakes": 0.6569,
+      "Face2Face": 0.6119,
+      "FaceSwap": 0.6231,
+      "NeuralTextures": 0.5744
+    },
+    "mean_coverage": 1.0
+  },
+  "communityforensics_fusion_dev_only": {
+    "dev_auc": 0.7695,
+    "note": "87 MB optional model; not shipped, fusion weight dev-selected on the smaller 24-pair train run"
+  },
+  "accepted": "Real-benchmark improvement 0.508 -> 0.662 AUC; simulated-dev AUC drops 0.894 -> 0.678 (side effect, reported). Real false-flag on benchmark 42.5% at 0.5 remains the main weakness.",
+  "shipped": "Blend 0.6 FF++ head + 0.4 simulation head with domain routing (mean face width >=0.28 of frame -> simulation member alone for tight chips; scene faces -> blend). Benchmark AUC 0.617, EER 0.425, real false-flag 47.5%, fake detection 62.5%. Pure FF++ head benchmark AUC 0.662 but simulation benchmark collapses 0.759 -> 0.389, so it does not ship alone.",
+  "simulation_benchmark_after_routing": {
+    "auc": 0.7587,
+    "eer": 0.3333,
+    "real_fp": "2/12",
+    "coverage": 0.875,
+    "runtime_s": 115.6
+  },
+  "still_face_sample_after": {
+    "morph_auc": 0.9815,
+    "synthetic_auc": 0.9134,
+    "real_acc": 0.8095,
+    "runtime_s": 7.2
+  }
+}

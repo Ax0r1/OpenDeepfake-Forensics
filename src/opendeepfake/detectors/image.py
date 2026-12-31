@@ -108,7 +108,7 @@ def score_from_features(f):
     z += 0.6 * clamp((f["blockiness"] - 1.35) / 0.8)
     return sigmoid(z)
 
-def analyze_image(path, heatmap_path=None) -> ModuleResult:
+def analyze_image(path, heatmap_path=None, face_override=None) -> ModuleResult:
     try:
         f = features(path)
     except Exception as e:
@@ -125,7 +125,7 @@ def analyze_image(path, heatmap_path=None) -> ModuleResult:
     # is present. Falls back to the heuristic below; never fabricates.
     try:
         from ..face_forensics import analyze_face
-        face = analyze_face(path)
+        face = face_override if face_override is not None else analyze_face(path)
         evidence["face_model"] = {
             k: (round(v, 4) if isinstance(v, float) else v)
             for k, v in face.items()}

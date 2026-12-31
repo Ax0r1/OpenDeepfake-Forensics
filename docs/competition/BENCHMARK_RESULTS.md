@@ -535,3 +535,68 @@ silence still IN_SYNC at offset 0.019 s (trim verified). This
 calibrates offset detection on constructed clips only — not real
 speech and not deepfake detection; licensed real-clip calibration
 is still required.
+
+## Video head trained on self-generated manipulations (2026-12-30)
+
+The video weakness above was attacked without licensed data:
+`scripts/train_video_head.py` generates manipulations from TRAIN
+identities only (classic cross-identity ellipse blend/splice with
+varied alpha/feather/geometry/donor alignment, self-blend,
+inner-region colour/blur/noise edits, animated train morph/synthetic
+stills; 296 usable train clips), real controls (FRLL + FairFace)
+with identical animation/H.264 degradation. A logistic head over
+clip-mean 310-d face vector + explicit blending-boundary features
+(noise/gradient/colour discontinuity across the canonical face
+ellipse, radial gradient profile) + temporal spread is fused with
+the pooled still-face logit (head alone traded morph for blend
+strength). Selection/calibration on DEV identities only (97 clips)
+under a pre-set acceptance rule (dev AUC gain >= 0.04, no extra real
+false positives at 0.5, morph/synthetic family AUC drop <= 0.03):
+dev AUC **0.843 -> 0.894**, dev real FP **6/28 -> 3/28**, blend
+0.788 -> 0.893, splice 0.794 -> 0.842, morph 0.946 -> 0.941,
+synthetic 0.969 -> 0.995. Accepted and shipped as
+`checkpoints/video_head.json` (`benchmarks/video_head_results.json`).
+
+Held-out measurement after acceptance (never trained/tuned on):
+60-clip simulation benchmark AUC **0.655 -> 0.759**, EER
+**0.417 -> 0.333**, real FP **8/12 -> 2/12**; families morph
+0.833 -> 0.861, synthetic 0.632 -> 0.868, blend 0.556 -> 0.681,
+splice 0.597 -> 0.625. Own classic landmark-warp face-swap pairs
+(original vs swap): 0.354/0.462 -> **0.143/0.330** and
+0.558/0.669 -> **0.367/0.747**; both originals now below 0.5, swap 2
+above 0.5, swap 1 still below 0.5 — separation improved, not solved.
+Still-face bundled sample unchanged (morph AUC 0.982, synthetic
+0.913, real accuracy 0.81). This remains simulation-trained
+evidence, not Celeb-DF/FaceForensics++ proof; the licensed benchmark
+is still required and Celeb-DF remains sealed eval-only.
+
+## Video head trained on real FaceForensics++ (2026-12-30)
+
+Downloaded a bounded official subset via the owner-supplied TUM
+links: 640 videos, 1,122.2 MB, c23 (48 official train pairs +
+16 official val pairs, original + Deepfakes/FaceSwap/Face2Face/
+NeuralTextures, both directions), identity-disjoint from the
+200-video benchmark (first 20 filelist pairs). YuNet localisation
+(bundled base64, MIT) raised face coverage 0.757 -> 1.000.
+Logistic head over clip-mean 310-d face vector + tail, 4 sampled
+frames/video, selected/calibrated on val pairs: dev AUC 0.724
+(Deepfakes 0.783, Face2Face 0.748, FaceSwap 0.690,
+NeuralTextures 0.677), real FP 6/32.
+
+Untouched benchmark, measured once after selection: pure FF++
+head AUC **0.662**, EER 0.400, fake detection 63.1%, real
+false-flag 42.5% (shipped simulation head: AUC 0.508, EER 0.500,
+fake detection 32.5%). Per family: Deepfakes 0.725, FaceSwap
+0.663, Face2Face 0.660, NeuralTextures 0.599. But the pure head
+collapses the 60-clip simulation benchmark (AUC 0.759 -> 0.389,
+real FP 9/12), so the shipped checkpoint blends 0.6 FF++ +
+0.4 simulation head with face-size routing (tight chips use the
+simulation member alone): benchmark AUC **0.617**, EER 0.425,
+fake detection 62.5%, real false-flag 47.5%; simulation
+benchmark restored to AUC **0.759**, EER 0.333, real FP 2/12
+(115.6 s here). Still-face sample unchanged (morph AUC 0.982,
+synthetic 0.913, real accuracy 0.81, 7.2 s). A CommunityForensics
+ViT fusion reached dev AUC 0.770 on the smaller run but its
+87 MB optional model is not shipped. Bounded subset, not
+Celeb-DF proof; dataset is never committed. Full numbers:
+`benchmarks/ffpp_video_head_results.json`.

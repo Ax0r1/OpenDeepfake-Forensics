@@ -66,14 +66,21 @@ docs/competition/FACE_EXPERIMENT_LOG.md. One-command check:
 operator's licensed FaceForensics++/Celeb-DF folder when present;
 Celeb-DF is sealed eval-only there).
 
-Video path: per-frame face scores are pooled and mapped through a
-dev-identity simulation calibration
-(`checkpoints/video_calibration.json`, fitted by
-`scripts/calibrate_video.py`). On the bundled held-out simulation
-benchmark (`scripts/video_quick.py`, 60 clips, 4 manipulation
-families, CRF/resolution degradation) video AUC is 0.655
-(morph-animated 0.833, blend 0.556) — animation/compression shifts
-genuine faces toward fake, so still-face numbers do not transfer.
-Simulation only, not face-swap video proof. AV lip-sync scores use
+Video path: a blend of two logistic heads over clip-mean face vector
++ blending-boundary features + temporal spread
+(`checkpoints/video_head.json`): 0.6 FaceForensics++ c23 head
+(48 official train pairs / 480 videos, YuNet localisation bundled
+base64 MIT model, selected/calibrated on 16 official val pairs;
+`scripts/train_video_head_ffpp.py`) + 0.4 simulation-trained head
+(`scripts/train_video_head.py`), routed by mean face width
+(>=0.28 of frame = tight chip -> simulation member alone).
+Untouched 200-video FaceForensics++ benchmark (identity-disjoint):
+AUC 0.508 -> 0.617, EER 0.500 -> 0.425, fake detection 62.5%,
+real false-flag 47.5%; per family Deepfakes 0.656, FaceSwap 0.625,
+Face2Face 0.613, NeuralTextures 0.575. Pure FF++ head: AUC 0.662
+there but simulation benchmark collapses 0.759 -> 0.389, so the
+blend ships. Simulation benchmark (`scripts/video_quick.py`)
+stays AUC 0.759, EER 0.333, real FP 2/12. Bounded subset, not
+Celeb-DF proof; see benchmarks/ffpp_video_head_results.json. AV lip-sync scores use
 a constructed-clip calibration (`checkpoints/av_calibration.json`,
 offset detection only, not deepfake detection).

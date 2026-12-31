@@ -17,7 +17,7 @@ from ..common import ModuleResult, clamp, sigmoid
 from ..security import MAX_VIDEO_SECONDS
 from .image import analyze_image
 
-METHOD = "frame+face-pool+temporal-v3"
+METHOD = "frame+face-pool+video-head-v4"
 _CAL_CACHE = {}
 
 
@@ -175,11 +175,23 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
             frames = extract_frames(path, td, fps=fps, max_frames=max_frames)
             if not frames:
                 raise RuntimeError("no frames decoded")
-            per_frame, grays = [], []
+            per_frame, grays, head_frames, head_bw_fracs = [], [], [], []
             import numpy as np
             from PIL import Image
+            from ..video_head import (clip_feature_vector, frame_head_features,
+                                      load_head_checkpoint, predict_head)
+            head_ck = load_head_checkpoint()
             for i, fp in enumerate(frames):
-                res = analyze_image(fp)
+                face_override = None
+                if head_ck is not None:
+                    rgb = np.asarray(Image.open(fp).convert("RGB")).astype(float)
+                    hf = frame_head_features(rgb)
+                    if hf is not None:
+                        head_frames.append(hf)
+                        box = hf["face_result"]["box"]
+                        head_bw_fracs.append((box[2] - box[0]) / max(rgb.shape[1], 1))
+                        face_override = hf["face_result"]
+                res = analyze_image(fp, face_override=face_override)
                 face = res.evidence.get("face_model") or {}
                 per_frame.append({
                     "t_s": round(i / fps, 2),
@@ -212,7 +224,42 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
                 pooled_face = sigmoid(calibration["platt_a"] * _logit(pooled_face)
                                       + calibration["platt_b"])
             face_coverage = len(face_scores) / len(per_frame)
-            if pooled_face is not None and (len(face_scores) >= 3 or face_coverage >= 0.5):
+            # Video head (self-generated-manipulation training, dev
+            # selected) fused with pooled face logit; absent checkpoint
+            # keeps the previous calibrated pooling exactly.
+            head_score = None
+            head_route = "FFPP_BLEND"
+            if head_ck is not None and len(head_frames) >= 3:
+                vec = clip_feature_vector(head_frames, face_coverage, flicker)
+                if vec is not None:
+                    # Domain routing: tight face chips (face filling the
+                    # frame) use the simulation-trained member alone,
+                    # whose calibration was fitted there; faces in a
+                    # scene use the FF++ blend. Measured 2026-12-30:
+                    # blend on tight chips collapses simulation AUC.
+                    mean_bw = (sum(head_bw_fracs) / len(head_bw_fracs)
+                               if head_bw_fracs else 0.0)
+                    if mean_bw >= 0.28 and head_ck.get("ensemble"):
+                        head_score, _z = predict_head(
+                            head_ck["ensemble"][1]["head"], vec)
+                        head_route = "SIM_TIGHT_CHIP"
+                    else:
+                        head_score, _z = predict_head(head_ck, vec)
+            if head_score is not None:
+                score = clamp(head_score + 0.10 * temporal_term * (1 - head_score))
+                evidence_kind = "trained_model"
+                operational = True
+                conf = clamp((0.40 + 0.45 * clamp(len(frames) / 30.0))
+                             * (0.55 + 0.45 * face_coverage))
+                limitations = [
+                    "Video head trained on a bounded FaceForensics++ c23 "
+                    "subset (48 official train pairs, YuNet localisation), "
+                    "selected/calibrated on official val pairs; untouched "
+                    "200-video benchmark AUC 0.662. Not Celeb-DF proof. "
+                    "Evidence, not proof.",
+                    "Frame sampling may miss brief manipulations between samples.",
+                    "Scene cuts and camera motion raise temporal flicker legitimately."]
+            elif pooled_face is not None and (len(face_scores) >= 3 or face_coverage >= 0.5):
                 # Flicker only raises the pooled face score; it must not
                 # drag a suspicious face below threshold when absent.
                 score = clamp(pooled_face + 0.10 * temporal_term * (1 - pooled_face))
@@ -260,6 +307,10 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
                                                   if pooled_raw is not None else None),
                         "video_calibration": ("DEV_SIMULATION_FITTED" if calibration
                                               else "UNCALIBRATED"),
+                        "video_head": (head_route if head_score is not None
+                                       else "NOT_APPLIED"),
+                        "video_head_score": (round(head_score, 4)
+                                             if head_score is not None else None),
                         "pooling": pool_method,
                         "temporal_flicker": round(flicker, 4),
                         "suspicious_frames": suspicious,
