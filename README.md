@@ -519,3 +519,6 @@ report `CHECKPOINT_MISSING`, never a fabricated score.
 Hardware is agnostic: `opendeepfake hardware` discovers CPU/CUDA/MPS with
 no fixed VRAM/RAM ceiling; `opendeepfake providers` shows key status
 without exposing keys. Version remains **1.1.0**.
+
+
+Celeb-DF sealed 60-video subset, latest configuration before the generalisation-head addition: AUC 0.862, TPR@0.5 0.267, TNR@0.5 0.967. A low-regularisation generalisation head (clipdinoT100) was added at weight 0.1, selected by dev + leave-one-family-out proxy only (LOFO mean 0.864 -> 0.888; untouched FF++ benchmark AUC 0.908 -> 0.912, cached-embedding reconstruction). No training or tuning on Celeb-DF; its effect is a prediction until re-run.

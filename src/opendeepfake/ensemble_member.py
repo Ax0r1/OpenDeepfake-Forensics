@@ -32,7 +32,15 @@ scores toward ~0.35) to a standardised z-space member, weights and
 Platt/bias re-selected on dev only: dev balanced acc 0.852 -> 0.871,
 untouched benchmark 0.825 -> 0.853, TPR 0.70 -> 0.78, TNR
 0.95 -> 0.925 (cached-embedding reconstruction, like-for-like).
-Celeb-DF effect is a prediction until the sealed re-run.
+Celeb-DF sealed re-run after that: AUC 0.862, TPR@0.5 0.267,
+TNR 0.967 (60-video subset) — separation fell vs the probability
+blend while TPR rose. A low-regularisation generalisation head
+(clipdinoT100, ridge lambda=100, same FF++ train data) was then
+added at weight 0.1, selected by dev + leave-one-family-out proxy
+only: LOFO mean AUC 0.864 -> 0.888 (min family 0.650 -> 0.698),
+dev AUC 0.916 -> 0.917, untouched benchmark AUC 0.908 -> 0.912
+(cached-embedding reconstruction, like-for-like). Celeb-DF effect
+is a prediction until the sealed re-run; no Celeb-DF tuning.
 Runtime here ~2.5 s/video per backbone member (2 crops);
 the UnivFD head is a 768-d dot product, negligible added time.
 """
@@ -161,6 +169,7 @@ def ensemble_score(crops, core_z, feat_vec, cf_logit, cfg=None):
             "cf": float(cf_logit),
             "clipdinoT3000": _head(cfg, "clipdinoT3000", concat),
             "clipdinoT1000": _head(cfg, "clipdinoT1000", concat),
+            "clipdinoT100": _head(cfg, "clipdinoT100", concat),
             "clipT3000": _head(cfg, "clipT3000", clip_emb),
             "clipT100": _head(cfg, "clipT100", clip_emb),
             "dinoT3000": _head(cfg, "dinoT3000", dino_emb),
