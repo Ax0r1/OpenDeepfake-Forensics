@@ -58,6 +58,21 @@ EER 0.172 -> 0.141, TPR 0.725 -> 0.744, TNR 0.925 -> 0.975,
 balanced acc 0.825 -> 0.859 (NeuralTextures 0.725 -> 0.734).
 Celeb-DF effect is a prediction until the sealed subset is re-run.
 NeuralTextures reweight 2027-01-01 (ensemble weights only, shipped Platt unchanged, weight sum fixed; greedy 0.05 transfers, max 4 moves, selected on FF++ dev + leave-one-family-out only, benchmark measurement only, no Celeb-DF training/tuning): cf 0.1->0.2, clipT100 0.1->0.0, augClip100 0.1->0.15, clipdinoT100 0.1->0.05, dinoT3000 0.1->0.15, ocFeatResid 0.2->0.15. Like-for-like 4-frame reconstruction: dev AUC 0.919->0.929, dev NeuralTextures 0.817->0.838 (other dev families within 0.003), proper retrain-LOFO mean/NeuralTextures 0.801/0.674->0.834/0.717, project-style LOFO mean/NeuralTextures 0.913/0.809->0.922/0.823; untouched benchmark AUC 0.900->0.902, NeuralTextures 0.734->0.743 (still weakest), Face2Face 0.903->0.912, FaceSwap 0.963->0.954, but operating point regresses: balanced acc 0.859->0.834 (TNR 0.975->0.925, TPR 0.744 unchanged), EER 0.141->0.150. Celeb-DF effect is a prediction until the sealed re-run. Evidence: `nt_reweight_2027_01_01` in `checkpoints/video_ensemble.json` and `benchmarks/video_ensemble_results.json`.
+Inner-texture member texInnerReenact100 (weight 0.05) then moved
+the reconstruction benchmark AUC 0.9019 -> 0.9047, NeuralTextures
+0.743 -> 0.759, balanced acc 0.834 -> 0.838 (dev AUC 0.9299).
+Mouth-temporal members (mouth_temporal.py, checkpoint
+checkpoints/mouth_temporal.json, weights 0.30/0.10, Candidate B
+pair chosen over single-member Candidate A under the
+NeuralTextures >= 0.90 target) add dense mouth-crop temporal
+kernel scores in z-space when OpenCV/YuNet/CLIP are present;
+absent, the ensemble score is exactly unchanged. Shipped form is
+a 768-support subset-of-regressors int8/zlib/base64 text
+approximation of the exact 1,728-support kernel members.
+Reconstruction: dev AUC 0.9299 -> 0.9522, NeuralTextures
+0.837 -> 0.914; untouched benchmark AUC 0.9047 -> 0.9470,
+NeuralTextures 0.759 -> 0.899, balanced acc 0.838 -> 0.856, no
+family regression. No Celeb-DF training/tuning.
 Runtime here ~2.5 s/video per backbone member (2 crops);
 the UnivFD head is a 768-d dot product, negligible added time.
 """
@@ -153,32 +168,48 @@ def _head(cfg, name, vec):
     return float(((vec - mu) / sd) @ coef)
 
 
-def ensemble_score(crops, core_z, feat_vec, cf_logit, cfg=None):
+def ensemble_score(crops, core_z, feat_vec, cf_logit, cfg=None,
+                   video_path=None, mouth_contrib=None):
     """Dev-calibrated ensemble probability, or None if any member absent.
 
     ``crops`` are canonical 256x256 RGB uint8 face crops (2 scored);
     ``core_z`` is the core video-head logit; ``feat_vec`` is the
     1035-d boundary/frequency clip vector (mean|std|max of the 345-d
     per-frame head features); ``cf_logit`` is the mean
-    CommunityForensics logit over the same crops.
+    CommunityForensics logit over the same crops. ``video_path``
+    enables the optional mouth-temporal members (bounded dense
+    mouth extraction; see mouth_temporal.py): when they cannot
+    score they are absent and the result is exactly the ensemble
+    score without them. ``mouth_contrib`` injects a precomputed
+    mouth z-space contribution (tests / cached features).
     """
+    prob, _info = ensemble_score_detailed(
+        crops, core_z, feat_vec, cf_logit, cfg=cfg,
+        video_path=video_path, mouth_contrib=mouth_contrib)
+    return prob
+
+
+def ensemble_score_detailed(crops, core_z, feat_vec, cf_logit, cfg=None,
+                            video_path=None, mouth_contrib=None):
+    """(probability, info); info["mouth_temporal"] is APPLIED/ABSENT."""
+    info = {"mouth_temporal": "ABSENT"}
     if cfg is None:
         cfg = load_ensemble_config()
     if cfg is None or not crops or core_z is None or cf_logit is None:
-        return None
+        return None, info
     try:
         from .dinov2_member import find_model as _dino_model
         clip_path = find_clip_model()
         dino_path = _dino_model()
         if clip_path is None or dino_path is None:
-            return None
+            return None, info
         clip_emb = _embeddings(clip_path, crops, _MEAN, _STD)
         dino_emb = _embeddings(
             dino_path, crops,
             np.array([0.485, 0.456, 0.406], dtype=np.float32),
             np.array([0.229, 0.224, 0.225], dtype=np.float32))
         if clip_emb is None or dino_emb is None or feat_vec is None:
-            return None
+            return None, info
         concat = np.concatenate([clip_emb, dino_emb])
         feat_arr = np.asarray(feat_vec, float)
         inputs = {
@@ -221,14 +252,21 @@ def ensemble_score(crops, core_z, feat_vec, cf_logit, cfg=None):
             # toward the UnivFD probability (~0.35 for both classes),
             # dragging the operating point down cross-dataset.
             if univ_logit is None:
-                return None
+                return None, info
             scores["univfd"] = univ_logit
         if any(scores.get(name) is None for name in cfg["weights"]):
-            return None
+            return None, info
         z = 0.0
         for name, w in cfg["weights"].items():
             st = cfg["member_dev_stats"][name]
             z += w * (scores[name] - st["mu"]) / st["sd"]
+        contrib = mouth_contrib
+        if contrib is None and video_path is not None:
+            contrib = _mouth_contribution(video_path, clip_path)
+        if contrib is not None and np.isfinite(contrib):
+            z += float(contrib)
+            info["mouth_temporal"] = "APPLIED"
+            info["mouth_contribution_z"] = round(float(contrib), 4)
         prob = 1.0 / (1.0 + math.exp(
             -(cfg["platt_a"] * z + cfg["platt_b"])))
         if univfd and "univfd" not in cfg["weights"] \
@@ -236,6 +274,36 @@ def ensemble_score(crops, core_z, feat_vec, cf_logit, cfg=None):
             alpha = float(univfd["alpha_dev_selected"])
             prob = ((1.0 - alpha) * prob + alpha
                     / (1.0 + math.exp(-univ_logit)))
-        return prob
+        return prob, info
+    except Exception:
+        return None, info
+
+
+def _mouth_contribution(video_path, clip_path):
+    """Mouth-temporal z contribution, or None when members absent.
+
+    Bounded dense mouth extraction + handcrafted temporal features
+    + mean CLIP embedding of the first/last mouth crops (the
+    training protocol). Any missing piece (OpenCV, YuNet, CLIP,
+    checkpoint, face coverage) leaves the ensemble unchanged.
+    """
+    try:
+        from .mouth_temporal import (extract_mouth_crops, load_mouth_config,
+                                     mouth_contribution, mouth_features)
+        cfg = load_mouth_config()
+        if cfg is None or clip_path is None:
+            return None
+        extracted = extract_mouth_crops(video_path)
+        if extracted is None:
+            return None
+        mouth, face, geom = extracted
+        hc = mouth_features(mouth, face, geom)
+        if hc is None:
+            return None
+        clip_emb = _embeddings(clip_path, [mouth[0], mouth[-1]],
+                               _MEAN, _STD)
+        if clip_emb is None:
+            return None
+        return mouth_contribution(cfg, hc, clip_emb)
     except Exception:
         return None

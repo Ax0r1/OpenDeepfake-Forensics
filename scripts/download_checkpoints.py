@@ -45,7 +45,10 @@ CATALOG = {
 
 # The three optional side-download members that unlock full video
 # power (core AUC 0.655 -> full ensemble 0.907, +UnivFD head already
-# shipped in checkpoints/video_ensemble.json -> 0.916). All MIT or
+# shipped in checkpoints/video_ensemble.json -> 0.916; the
+# mouth-temporal members ship as text in
+# checkpoints/mouth_temporal.json and need the CLIP download plus
+# OpenCV at runtime, no extra download). All MIT or
 # Apache-2.0; "download all" fetches exactly these, nothing else.
 FULL_POWER = ["communityforensics", "clip", "dinov2"]
 

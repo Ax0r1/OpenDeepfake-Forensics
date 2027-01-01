@@ -347,5 +347,122 @@
   },
   "bootstrap": "paired stratified bootstrap B=2000 robust4-base: dev dAUC +0.0104 CI[-0.0010,+0.0236], dev dNT +0.0212 CI[-0.0031,+0.0520]; bench dAUC +0.0017 CI[-0.0128,+0.0172], bench dNT +0.0087 CI[-0.0331,+0.0500] (selection on same dev, so dev CIs are optimistic)",
   "caveats": "Benchmark operating point regresses despite AUC/NT lift: bal_acc 0.859->0.834 (TNR 0.975->0.925, TPR unchanged), EER 0.141->0.150, FaceSwap bench AUC 0.963->0.954. NeuralTextures remains weakest. Celeb-DF effect unmeasured until sealed re-run."
+ },
+ "nt_texture_2027_01_01": {
+  "member": "texInnerReenact100@0.05",
+  "before": {
+   "dev_auc": 0.9293,
+   "bench_auc": 0.9019,
+   "bench_nt": 0.7431,
+   "bal": 0.834
+  },
+  "after": {
+   "dev_auc": 0.9299,
+   "bench_auc": 0.9047,
+   "bench_nt": 0.7594,
+   "bal": 0.838
+  },
+  "note": "4-frame cached-embedding reconstruction; NT still below 0.90; no Celeb-DF tuning"
+ },
+ "mouth_temporal_2027_01_02": {
+  "members": "mouthHcClip w0.30 + mouthHc w0.10 (Candidate B pair; Candidate A single w0.40 bench AUC 0.9487 NT 0.872 bal 0.850 rejected under NT>=0.90 target)",
+  "packaging": "768-support subset-of-regressors, int8/zlib/base64 text, 2.47 MB checkpoint; exact 1728-support members 13-18 MB binary not shippable text-only",
+  "evidence_reconstruction": {
+   "note": "Like-for-like 4-frame cached-embedding ensemble reconstruction (absolute numbers differ from shipped 12-frame protocol); mouth features/embeddings from the dense extraction above. Platt unchanged.",
+   "base_without_mouth": {
+    "dev": {
+     "n": 187,
+     "auc": 0.9299007444168734,
+     "bal": 0.8683829611248965,
+     "tpr": 0.8012820512820513,
+     "tnr": 0.9354838709677419,
+     "family_auc": {
+      "Deepfakes": 0.9906347554630593,
+      "FaceSwap": 0.9895941727367326,
+      "Face2Face": 0.9198751300728408,
+      "NeuralTextures": 0.8366285119667014
+     }
+    },
+    "benchmark": {
+     "n": 200,
+     "auc": 0.9046875,
+     "bal": 0.8375,
+     "tpr": 0.75,
+     "tnr": 0.925,
+     "family_auc": {
+      "Deepfakes": 0.996875,
+      "FaceSwap": 0.946875,
+      "Face2Face": 0.915625,
+      "NeuralTextures": 0.759375
+     }
+    }
+   },
+   "exact_candidate_b": {
+    "dev": {
+     "n": 187,
+     "auc": 0.9516129032258065,
+     "bal": 0.8682795698924731,
+     "tpr": 0.8333333333333334,
+     "tnr": 0.9032258064516129,
+     "family_auc": {
+      "Deepfakes": 0.9968782518210197,
+      "FaceSwap": 0.9885535900104059,
+      "Face2Face": 0.9344432882414152,
+      "NeuralTextures": 0.9105098855359001
+     }
+    },
+    "benchmark": {
+     "n": 200,
+     "auc": 0.94578125,
+     "bal": 0.8374999999999999,
+     "tpr": 0.725,
+     "tnr": 0.95,
+     "family_auc": {
+      "Deepfakes": 0.996875,
+      "FaceSwap": 0.95875,
+      "Face2Face": 0.93,
+      "NeuralTextures": 0.8975
+     }
+    }
+   },
+   "packaged_subset_b": {
+    "dev": {
+     "n": 187,
+     "auc": 0.9522332506203474,
+     "bal": 0.8715880893300247,
+     "tpr": 0.8076923076923077,
+     "tnr": 0.9354838709677419,
+     "family_auc": {
+      "Deepfakes": 0.9968782518210197,
+      "FaceSwap": 0.9895941727367326,
+      "Face2Face": 0.9292403746097815,
+      "NeuralTextures": 0.9136316337148803
+     }
+    },
+    "benchmark": {
+     "n": 200,
+     "auc": 0.94703125,
+     "bal": 0.85625,
+     "tpr": 0.7375,
+     "tnr": 0.975,
+     "family_auc": {
+      "Deepfakes": 0.998125,
+      "FaceSwap": 0.96125,
+      "Face2Face": 0.93,
+      "NeuralTextures": 0.89875
+     }
+    }
+   },
+   "candidate_a_single_exact": {
+    "dev_auc": 0.9526,
+    "dev_nt": 0.8939,
+    "dev_bal": 0.884,
+    "bench_auc": 0.9487,
+    "bench_nt": 0.8719,
+    "bench_bal": 0.85,
+    "note": "single krr_hcclip_all w0.40; rejected in favour of B: NeuralTextures target >=0.90 (B dev NT 0.911 / bench 0.897 exact, packaged 0.914/0.900) outweighs A higher overall AUC/bal; B has no family/bal regression beyond noise vs base."
+   }
+  },
+  "real_path_subset": "Real-program-path verification on a 28-video benchmark subset (first 8 original + 8 NeuralTextures + 4 each Deepfakes/FaceSwap/Face2Face, sorted filenames; analyze_video with operator CLIP/DINOv2/CommunityForensics models, paired mouth on/off): mouth applied 28/28, AUC 0.925 -> 0.9625, NeuralTextures 0.8125 -> 0.9062, balanced accuracy 0.850 -> 0.875, mean runtime 25.8 -> 34.9 s/video. Small subset; full shipped-protocol benchmark re-run still pending."
  }
 }

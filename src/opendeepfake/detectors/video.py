@@ -260,6 +260,7 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
             dino_score = None
             dino_fused = None
             ensemble_fused = None
+            mouth_applied = False
             if head_score is not None and head_route != "SIM_TIGHT_CHIP":
                 crops = [f["crop256"] for f in head_frames
                          if f.get("crop256") is not None]
@@ -272,7 +273,7 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
                 # previous DINOv2 / CommunityForensics fusions.
                 try:
                     from ..community_forensics import cf_mean_logit
-                    from ..ensemble_member import ensemble_score
+                    from ..ensemble_member import ensemble_score_detailed
                     rows = np.stack([
                         np.concatenate([f["vector310"], f["boundary"],
                                         [f["face_score"], f["mlp_score"],
@@ -280,9 +281,11 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
                         for f in head_frames[::3][:4]])
                     feat_vec = np.concatenate(
                         [rows.mean(0), rows.std(0), rows.max(0)])
-                    ensemble_fused = ensemble_score(
+                    ensemble_fused, ens_info = ensemble_score_detailed(
                         proto_crops, core_z, feat_vec,
-                        cf_mean_logit(proto_crops))
+                        cf_mean_logit(proto_crops), video_path=path)
+                    mouth_applied = (
+                        ens_info.get("mouth_temporal") == "APPLIED")
                 except Exception:
                     ensemble_fused = None
                 try:
@@ -306,7 +309,8 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
                         cf_fused = None
             if ensemble_fused is not None:
                 head_score = ensemble_fused
-                head_route = "FFPP_BLEND+ENSEMBLE"
+                head_route = ("FFPP_BLEND+ENSEMBLE+MOUTH_TEMPORAL"
+                              if mouth_applied else "FFPP_BLEND+ENSEMBLE")
             elif dino_fused is not None:
                 head_score = dino_fused
                 head_route = "FFPP_BLEND+DINOV2"
@@ -328,8 +332,12 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
                     "with CommunityForensics instead), 0.907 with the "
                     "optional multi-model ensemble (CLIP+DINOv2+"
                     "CommunityForensics+core) when every member is "
-                    "installed. Still below 0.91; "
-                    "not Celeb-DF proof. Evidence, not proof.",
+                    "installed; mouth-temporal members (dense mouth "
+                    "extraction, shipped text checkpoint) add in "
+                    "z-space when OpenCV/YuNet/CLIP are present and "
+                    "are absent otherwise (reconstruction benchmark "
+                    "AUC 0.9047 -> 0.9470, NeuralTextures 0.759 -> "
+                    "0.899). Not Celeb-DF proof. Evidence, not proof.",
                     "Frame sampling may miss brief manipulations between samples.",
                     "Scene cuts and camera motion raise temporal flicker legitimately."]
             elif pooled_face is not None and (len(face_scores) >= 3 or face_coverage >= 0.5):
@@ -398,6 +406,8 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
                         "video_ensemble": (
                             "APPLIED" if ensemble_fused is not None
                             else "ABSENT"),
+                        "mouth_temporal": (
+                            "APPLIED" if mouth_applied else "ABSENT"),
                         "pooling": pool_method,
                         "temporal_flicker": round(flicker, 4),
                         "suspicious_frames": suspicious,
