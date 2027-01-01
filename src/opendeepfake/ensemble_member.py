@@ -139,7 +139,8 @@ def _session(path):
     return _cache[key]
 
 
-def _embeddings(path, crops, mean, std):
+def _embeddings_pair(path, crops, mean, std):
+    """Per-crop embeddings (n, dim) for the first 2 crops, or None."""
     sess = _session(path)
     if sess is None or not crops:
         return None
@@ -152,10 +153,15 @@ def _embeddings(path, crops, mean, std):
             batch.append(((arr - mean) / std).transpose(2, 0, 1))
         inp = sess.get_inputs()[0].name
         out = sess.run(None, {inp: np.stack(batch).astype(np.float32)})[0]
-        emb = out[:, 0].mean(0) if out.ndim == 3 else out.mean(0)
+        emb = out[:, 0] if out.ndim == 3 else out
         return np.asarray(emb, dtype=np.float64)
     except Exception:
         return None
+
+
+def _embeddings(path, crops, mean, std):
+    pair = _embeddings_pair(path, crops, mean, std)
+    return None if pair is None else pair.mean(0)
 
 
 def _head(cfg, name, vec):
@@ -300,10 +306,10 @@ def _mouth_contribution(video_path, clip_path):
         hc = mouth_features(mouth, face, geom)
         if hc is None:
             return None
-        clip_emb = _embeddings(clip_path, [mouth[0], mouth[-1]],
-                               _MEAN, _STD)
-        if clip_emb is None:
+        pair = _embeddings_pair(clip_path, [mouth[0], mouth[-1]],
+                                _MEAN, _STD)
+        if pair is None or pair.shape != (2, 768):
             return None
-        return mouth_contribution(cfg, hc, clip_emb)
+        return mouth_contribution(cfg, hc, pair.mean(0), pair)
     except Exception:
         return None

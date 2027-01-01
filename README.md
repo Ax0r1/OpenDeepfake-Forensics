@@ -584,4 +584,17 @@ with the 0.916 shipped-protocol figure above; a full
 shipped-protocol benchmark re-run is still pending. Real-program-path verification on a 28-video benchmark subset (first 8 original + 8 NeuralTextures + 4 each Deepfakes/FaceSwap/Face2Face, sorted filenames; analyze_video with operator CLIP/DINOv2/CommunityForensics models, paired mouth on/off): mouth applied 28/28, AUC 0.925 -> 0.9625, NeuralTextures 0.8125 -> 0.9062, balanced accuracy 0.850 -> 0.875, mean runtime 25.8 -> 34.9 s/video. Small subset; full shipped-protocol benchmark re-run still pending. Evidence:
 `evidence_reconstruction` in `checkpoints/mouth_temporal.json`
 and `benchmarks/video_ensemble_results.json`.
+Clip mean+diff member (2027-01-02, dev-composite selection only,
+benchmark guardrail, no Celeb-DF training/tuning): a third
+mouth kernel member over CLIP mouth embedding mean plus
+first-minus-last difference (weight 0.20, gamma=1/6000, same
+768-support subset; checkpoint 3.79 MB) moved the reconstruction
+benchmark NeuralTextures 0.899 -> **0.907** (crossing 0.90),
+AUC 0.9470 -> **0.9528**, balanced accuracy 0.856 -> 0.859, with
+no family regression (Deepfakes 0.998, FaceSwap 0.961 -> 0.965,
+Face2Face 0.930 -> 0.941). Dev AUC 0.9522 -> 0.9524, dev
+balanced accuracy 0.872 -> 0.900, dev NeuralTextures
+0.914 -> 0.911. Evidence: `clip_diff_member.evidence` in
+`checkpoints/mouth_temporal.json`.
+
 

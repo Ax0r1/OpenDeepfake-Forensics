@@ -14,6 +14,12 @@ training/tuning):
   CLIP ViT-L/14 embedding of 2 mouth crops (768-d).
 - ``mouthHc`` (weight 0.10): the same 2,148-d handcrafted features
   alone.
+- ``mouthClipMeanDiff`` (weight 0.20): CLIP mouth embedding mean
+  plus first-minus-last difference (768+768-d), RBF kernel ridge
+  gamma=1/6000 on the same 768-support subset; hyperparameters and
+  weight selected on dev composite only. Reconstruction benchmark
+  NeuralTextures 0.899 -> 0.907, AUC 0.9470 -> 0.9528, no family
+  regression; no Celeb-DF training/tuning.
 
 Family targets were original 0, NeuralTextures 1, Deepfakes 0.7,
 other fakes 0.5, so the members are NeuralTextures-focused without
@@ -83,9 +89,9 @@ def load_mouth_config():
     return None
 
 
-def _support(cfg):
+def _support(cfg, sup=None):
     """Decoded float support matrix (cached), or None if corrupt."""
-    sup = cfg["support"]
+    sup = cfg["support"] if sup is None else sup
     key = sup.get("sha256")
     if key in _cache:
         return _cache[key]
@@ -98,12 +104,11 @@ def _support(cfg):
         arr = q.astype(np.float64) / 255.0 * (hi - lo) + lo
     except Exception:
         return None
-    _cache.clear()
     _cache[key] = arr
     return arr
 
 
-def mouth_scores(cfg, hc_feat, clip_mouth_emb):
+def mouth_scores(cfg, hc_feat, clip_mouth_emb, clip_mouth_pair=None):
     """Raw member scores {name: score}; absent members are omitted.
 
     ``hc_feat`` is the 2,148-d handcrafted vector; ``clip_mouth_emb``
@@ -136,22 +141,41 @@ def mouth_scores(cfg, hc_feat, clip_mouth_emb):
         kern = np.exp(-float(cfg["gamma"]) * d2)
         out[member["name"]] = float(
             kern @ np.asarray(member["coef"], float) + member["bias"])
+    extra = cfg.get("clip_diff_member")
+    if extra is not None and clip_mouth_pair is not None:
+        pair = np.asarray(clip_mouth_pair, float)
+        if pair.shape == (2, 768):
+            vec = np.concatenate([pair.mean(0), pair[0] - pair[1]])
+            mu_e = np.asarray(extra["feat_mu"], float)
+            sd_e = np.maximum(np.asarray(extra["feat_sd"], float), 1e-9)
+            sup_e = _support(cfg, extra["support"])
+            if sup_e is not None and len(vec) == int(extra["dims"]):
+                x = np.clip((vec - mu_e) / sd_e, -6, 6)
+                d2 = np.maximum((x * x).sum() + (sup_e * sup_e).sum(1)
+                                - 2.0 * (sup_e @ x), 0)
+                kern = np.exp(-float(extra["gamma"]) * d2)
+                out[extra["name"]] = float(
+                    kern @ np.asarray(extra["coef"], float)
+                    + extra["bias"])
     return out
 
 
-def mouth_contribution(cfg, hc_feat, clip_mouth_emb):
+def mouth_contribution(cfg, hc_feat, clip_mouth_emb, clip_mouth_pair=None):
     """Weighted z-space contribution, or None if no member scored.
 
     Both members must score for the contribution to apply: the
     weights (0.30/0.10) were dev-selected for the pair, so a lone
     member is not silently substituted at pair weight.
     """
-    scores = mouth_scores(cfg, hc_feat, clip_mouth_emb)
-    if len(scores) != len(cfg["members"]):
+    scores = mouth_scores(cfg, hc_feat, clip_mouth_emb, clip_mouth_pair)
+    members = list(cfg["members"])
+    if cfg.get("clip_diff_member") is not None:
+        members.append(cfg["clip_diff_member"])
+    if len(scores) != len(members):
         return None
     return float(sum(
         m["weight"] * (scores[m["name"]] - m["centre"]) / m["score_sd"]
-        for m in cfg["members"]))
+        for m in members))
 
 
 # ------------------------------------------------------------------

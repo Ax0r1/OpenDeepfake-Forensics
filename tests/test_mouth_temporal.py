@@ -55,15 +55,18 @@ class TestMouthTemporal(unittest.TestCase):
         rng = np.random.default_rng(1)
         hc = rng.normal(0, 1, 2148)
         emb = rng.normal(0, 1, 768)
-        scores = mouth_scores(cfg, hc, emb)
-        self.assertEqual(set(scores), {"mouthHcClip", "mouthHc"})
+        pair = np.stack([emb, emb + 0.01])
+        scores = mouth_scores(cfg, hc, emb, pair)
+        self.assertEqual(set(scores),
+                         {"mouthHcClip", "mouthHc", "mouthClipMeanDiff"})
         self.assertTrue(all(np.isfinite(v) for v in scores.values()))
-        contrib = mouth_contribution(cfg, hc, emb)
+        contrib = mouth_contribution(cfg, hc, emb, pair)
         self.assertIsNotNone(contrib)
         self.assertTrue(np.isfinite(contrib))
         # Without the CLIP mouth embedding the pair must not score:
         # the weights were dev-selected for the pair together.
         self.assertIsNone(mouth_contribution(cfg, hc, None))
+        self.assertIsNone(mouth_contribution(cfg, hc, emb))
         self.assertEqual(set(mouth_scores(cfg, hc, None)), {"mouthHc"})
 
 
