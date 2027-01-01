@@ -171,6 +171,7 @@ def ensemble_score(crops, core_z, feat_vec, cf_logit, cfg=None):
             "clipdinoT1000": _head(cfg, "clipdinoT1000", concat),
             "clipdinoT10000": _head(cfg, "clipdinoT10000", concat),
             "clipdinoT100": _head(cfg, "clipdinoT100", concat),
+            "clipdinoFS10000": _head(cfg, "clipdinoFS10000", concat),
             "clipT3000": _head(cfg, "clipT3000", clip_emb),
             "clipT100": _head(cfg, "clipT100", clip_emb),
             "dinoT3000": _head(cfg, "dinoT3000", dino_emb),
