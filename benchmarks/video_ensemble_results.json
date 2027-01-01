@@ -197,5 +197,155 @@
    }
   },
   "rejected": "cross-identity face-swap synth heads, FF+synth combined heads, family-group/fammax heads, temporal-diff heads, one-class CLIP/DINO residuals, prototype, embedding-noise/mixup heads: each tried guarded, not kept (dev/LOFO gain or bench guardrail failed after the four kept members)"
+ },
+ "nt_reweight_2027_01_01": {
+  "method": "Expert 10/16: ensemble reweighting only (no new heads, shipped Platt/member stats unchanged, weight sum fixed at 2.0). Greedy 0.05 transfers, max 4 moves, selected on FF++ dev (187 videos) + leave-one-family-out only; benchmark measurement only after selection; no Celeb-DF training/tuning. LOFO proper = ridge members retrained excluding held family (fixed core/cf/univfd, synth-only sbiSyn100, real-only ocFeatResid invariant); project-style LOFO = only clipdinoFS10000/patternClip1000 vary (prior definition); fixed-proxy = proper but clipdinoT100/joint held at dev scores (their retrain proxies correlate only 0.69/0.75 with shipped heads). Candidate had to lift dev+all-LOFO NeuralTextures, keep other dev families within 0.005, dev AUC/EER/bal and LOFO means within guardrails.",
+  "moves": [
+   "+cf-clipT100",
+   "+cf-clipT100",
+   "+augClip100-clipdinoT100",
+   "+dinoT3000-ocFeatResid"
+  ],
+  "weights_before": {
+   "clipdinoT3000": 0.1,
+   "clipdinoT10000": 0.1,
+   "core": 0.3,
+   "univfd": 0.2,
+   "joint": 0.2,
+   "cf": 0.1,
+   "dinoT3000": 0.1,
+   "clipT100": 0.1,
+   "clipdinoT100": 0.1,
+   "clipdinoFS10000": 0.1,
+   "sbiSyn100": 0.2,
+   "augClip100": 0.1,
+   "patternClip1000": 0.1,
+   "ocFeatResid": 0.2
+  },
+  "weights_after": {
+   "clipdinoT3000": 0.1,
+   "clipdinoT10000": 0.1,
+   "core": 0.3,
+   "univfd": 0.2,
+   "joint": 0.2,
+   "cf": 0.2,
+   "dinoT3000": 0.15,
+   "clipT100": 0.0,
+   "clipdinoT100": 0.05,
+   "clipdinoFS10000": 0.1,
+   "sbiSyn100": 0.2,
+   "augClip100": 0.15,
+   "patternClip1000": 0.1,
+   "ocFeatResid": 0.15
+  },
+  "reconstruction": "like-for-like 4-frame cached-embedding reconstruction; absolute numbers differ from shipped 12-frame protocol",
+  "before": {
+   "dev_auc": 0.9191480562448304,
+   "dev_eer": 0.12510339123242348,
+   "dev_ops": {
+    "tpr": 0.7756410256410257,
+    "tnr": 0.967741935483871,
+    "bal_acc": 0.8716914805624483
+   },
+   "dev_family_auc": {
+    "Deepfakes": 0.9906347554630593,
+    "FaceSwap": 0.9906347554630593,
+    "Face2Face": 0.9219562955254943,
+    "NeuralTextures": 0.8168574401664932,
+    "FaceShifter": 0.8770161290322581
+   },
+   "lofo_proper": {
+    "Deepfakes": 0.959417273673257,
+    "FaceSwap": 0.9167533818938606,
+    "Face2Face": 0.7419354838709677,
+    "NeuralTextures": 0.6742976066597295,
+    "FaceShifter": 0.7116935483870968
+   },
+   "lofo_proper_mean": 0.8008194588969824,
+   "lofo_project_style": {
+    "Deepfakes": 0.9906347554630593,
+    "FaceSwap": 0.9875130072840791,
+    "Face2Face": 0.9198751300728408,
+    "NeuralTextures": 0.8085327783558793,
+    "FaceShifter": 0.8598790322580645
+   },
+   "lofo_project_style_mean": 0.9132869406867847,
+   "lofo_fixed_proxy": {
+    "Deepfakes": 0.991675338189386,
+    "FaceSwap": 0.9843912591050988,
+    "Face2Face": 0.8782518210197711,
+    "NeuralTextures": 0.7793964620187305,
+    "FaceShifter": 0.7993951612903226
+   },
+   "lofo_fixed_proxy_mean": 0.8866220083246619,
+   "bench_auc": 0.9,
+   "bench_eer": 0.140625,
+   "bench_ops": {
+    "tpr": 0.74375,
+    "tnr": 0.975,
+    "bal_acc": 0.859375
+   },
+   "bench_family_auc": {
+    "Deepfakes": 0.999375,
+    "FaceSwap": 0.963125,
+    "Face2Face": 0.903125,
+    "NeuralTextures": 0.734375
+   }
+  },
+  "after": {
+   "dev_auc": 0.9292803970223326,
+   "dev_eer": 0.11538461538461539,
+   "dev_ops": {
+    "tpr": 0.7948717948717948,
+    "tnr": 0.967741935483871,
+    "bal_acc": 0.8813068651778329
+   },
+   "dev_family_auc": {
+    "Deepfakes": 0.9906347554630593,
+    "FaceSwap": 0.9906347554630593,
+    "Face2Face": 0.918834547346514,
+    "NeuralTextures": 0.8376690946930281,
+    "FaceShifter": 0.9092741935483871
+   },
+   "lofo_proper": {
+    "Deepfakes": 0.9750260145681582,
+    "FaceSwap": 0.927159209157128,
+    "Face2Face": 0.7814776274713839,
+    "NeuralTextures": 0.7169614984391259,
+    "FaceShifter": 0.7701612903225806
+   },
+   "lofo_proper_mean": 0.8341571279916753,
+   "lofo_project_style": {
+    "Deepfakes": 0.9906347554630593,
+    "FaceSwap": 0.9885535900104059,
+    "Face2Face": 0.9115504682622269,
+    "NeuralTextures": 0.8231009365244537,
+    "FaceShifter": 0.8941532258064516
+   },
+   "lofo_project_style_mean": 0.9215985952133195,
+   "lofo_fixed_proxy": {
+    "Deepfakes": 0.9937565036420395,
+    "FaceSwap": 0.9875130072840791,
+    "Face2Face": 0.8772112382934444,
+    "NeuralTextures": 0.7908428720083247,
+    "FaceShifter": 0.8497983870967742
+   },
+   "lofo_fixed_proxy_mean": 0.8998244016649324,
+   "bench_auc": 0.901875,
+   "bench_eer": 0.15,
+   "bench_ops": {
+    "tpr": 0.74375,
+    "tnr": 0.925,
+    "bal_acc": 0.8343750000000001
+   },
+   "bench_family_auc": {
+    "Deepfakes": 0.998125,
+    "FaceSwap": 0.95375,
+    "Face2Face": 0.9125,
+    "NeuralTextures": 0.743125
+   }
+  },
+  "bootstrap": "paired stratified bootstrap B=2000 robust4-base: dev dAUC +0.0104 CI[-0.0010,+0.0236], dev dNT +0.0212 CI[-0.0031,+0.0520]; bench dAUC +0.0017 CI[-0.0128,+0.0172], bench dNT +0.0087 CI[-0.0331,+0.0500] (selection on same dev, so dev CIs are optimistic)",
+  "caveats": "Benchmark operating point regresses despite AUC/NT lift: bal_acc 0.859->0.834 (TNR 0.975->0.925, TPR unchanged), EER 0.141->0.150, FaceSwap bench AUC 0.963->0.954. NeuralTextures remains weakest. Celeb-DF effect unmeasured until sealed re-run."
  }
 }

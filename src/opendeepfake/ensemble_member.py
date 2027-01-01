@@ -57,6 +57,7 @@ TNR@0.5 0.839 -> 0.968; LOFO mean/worst 0.889/0.784 ->
 EER 0.172 -> 0.141, TPR 0.725 -> 0.744, TNR 0.925 -> 0.975,
 balanced acc 0.825 -> 0.859 (NeuralTextures 0.725 -> 0.734).
 Celeb-DF effect is a prediction until the sealed subset is re-run.
+NeuralTextures reweight 2027-01-01 (ensemble weights only, shipped Platt unchanged, weight sum fixed; greedy 0.05 transfers, max 4 moves, selected on FF++ dev + leave-one-family-out only, benchmark measurement only, no Celeb-DF training/tuning): cf 0.1->0.2, clipT100 0.1->0.0, augClip100 0.1->0.15, clipdinoT100 0.1->0.05, dinoT3000 0.1->0.15, ocFeatResid 0.2->0.15. Like-for-like 4-frame reconstruction: dev AUC 0.919->0.929, dev NeuralTextures 0.817->0.838 (other dev families within 0.003), proper retrain-LOFO mean/NeuralTextures 0.801/0.674->0.834/0.717, project-style LOFO mean/NeuralTextures 0.913/0.809->0.922/0.823; untouched benchmark AUC 0.900->0.902, NeuralTextures 0.734->0.743 (still weakest), Face2Face 0.903->0.912, FaceSwap 0.963->0.954, but operating point regresses: balanced acc 0.859->0.834 (TNR 0.975->0.925, TPR 0.744 unchanged), EER 0.141->0.150. Celeb-DF effect is a prediction until the sealed re-run. Evidence: `nt_reweight_2027_01_01` in `checkpoints/video_ensemble.json` and `benchmarks/video_ensemble_results.json`.
 Runtime here ~2.5 s/video per backbone member (2 crops);
 the UnivFD head is a 768-d dot product, negligible added time.
 """
