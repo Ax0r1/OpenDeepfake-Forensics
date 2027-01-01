@@ -17,8 +17,9 @@ calibration utilities and limits.
 """
 from __future__ import annotations
 import os, tempfile
-from ..av_sync_channel import (METHOD_DSP, analyze_series, load_av_calibration,
-                               mouth_motion_series, syncnet_status)
+from ..av_sync_channel import mouth_motion_series, syncnet_status
+from ..av_sync_v2 import (METHOD_DSP_V2, analyze_series_v2,
+                          load_av_calibration_v2)
 from ..common import ModuleResult
 from .audio import decode_wav
 from .video import extract_frames
@@ -44,8 +45,10 @@ def analyze_av(path) -> ModuleResult:
         # aligns to frame i after prepending one zero.
         motion = mouth_motion_series(grays)
         motion = np.concatenate([[0.0], motion])
-        r = analyze_series(samples, sr, motion, fps=FPS,
-                           calibration=load_av_calibration())
+        # v2 derivative-matched channel (abs-diff envelope vs
+        # frame-difference motion); see av_sync_v2 for evidence.
+        r = analyze_series_v2(samples, sr, motion, fps=FPS,
+                              calibration=load_av_calibration_v2())
         evidence = dict(r["evidence"])
         evidence["trained_sync"] = syncnet_status(
             os.environ.get("OPENDEEPFAKE_SYNCNET_CHECKPOINT"))
@@ -63,4 +66,4 @@ def analyze_av(path) -> ModuleResult:
                                  os.environ.get(
                                      "OPENDEEPFAKE_SYNCNET_CHECKPOINT"))},
                             ["AV analysis unavailable (needs audio + video streams)"],
-                            METHOD_DSP)
+                            METHOD_DSP_V2)

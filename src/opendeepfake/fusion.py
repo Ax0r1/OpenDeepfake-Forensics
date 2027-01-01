@@ -116,12 +116,21 @@ def fuse(modules: dict) -> dict:
     mean_conf=sum(conf)/len(conf)
     uncertainty=clamp(0.55*spread+0.45*(1-mean_conf))
     # Asymmetric band: an authentic verdict needs stronger evidence
-    # than a manipulated one. Lower edge 0.35 (was 0.40) selected on
-    # FF++ dev video scores: fake-as-authentic 0.102 -> 0.078 dev,
-    # 0.163 -> 0.144 untouched benchmark, at a small rise in
-    # real-as-inconclusive. Cross-dataset scores shift low on the
-    # fake side, so low scores must not read as authentic.
-    if contradiction or (0.35<=score<=0.60): assessment="INCONCLUSIVE"
+    # than a manipulated one. Lower edge 0.25 (was 0.35) selected
+    # 2027-01-01 on FF++ dev + leave-one-family-out OOF video-ensemble
+    # scores (max decided balanced acc s.t. coverage >=0.80 dev+OOF;
+    # video-only optimum was 0.15, global edge kept conservative
+    # because audio/image score distributions were not re-measured):
+    # dev coverage 0.930->0.856, decided bal 0.892->0.923,
+    # fake-as-authentic 0.205->0.135; LOFO-OOF decided bal
+    # 0.882->0.896; untouched benchmark guardrail coverage
+    # 0.920->0.875, decided bal 0.869->0.887, fake-as-authentic
+    # 0.244->0.200, real-as-manipulated 0 at hi=0.60 throughout.
+    # Scores are not probabilities (ECE ~0.20 at ~80% fake
+    # prevalence; p<0.1 bin still 37-44% fake), and cross-dataset
+    # scores shift low on the fake side, so low scores must not
+    # read as authentic.
+    if contradiction or (0.25<=score<=0.60): assessment="INCONCLUSIVE"
     elif score>0.60: assessment="POTENTIALLY_MANIPULATED"
     else: assessment="LIKELY_AUTHENTIC"
     return {"assessment":assessment,"score":round(score,4),

@@ -14,7 +14,7 @@
   <a href="https://github.com/Ax0r1/OpenDeepfake-Forensics/actions"><img alt="CI" src="https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white"></a>
   <img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-blue">
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white">
-  <img alt="Tests 112" src="https://img.shields.io/badge/tests-112%20passing-brightgreen">
+  <img alt="Tests 165" src="https://img.shields.io/badge/tests-165%20passing-brightgreen">
   <img alt="Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-green">
   <img alt="Local first" src="https://img.shields.io/badge/processing-local--first-purple">
 </p>
@@ -136,8 +136,22 @@ and Platt/bias re-selected on dev only: dev balanced accuracy
 0.852 -> 0.871, untouched FF++ benchmark 0.825 -> 0.853 (TPR
 0.70 -> 0.78, TNR 0.95 -> 0.925, AUC/EER 0.908/0.175 ->
 0.908/0.169, cached-embedding reconstruction). The verdict band
-is also asymmetric now (authentic only below 0.35, inconclusive
-0.35-0.60), so low-scoring fakes read INCONCLUSIVE, not authentic.
+is also asymmetric (authentic only below 0.25, inconclusive
+0.25-0.60; lower edge 0.35 -> 0.25 selected 2027-01-01 on FF++ dev +
+leave-one-family-out OOF video-ensemble scores: dev decided balanced
+accuracy 0.892 -> 0.923, fake-as-authentic 0.205 -> 0.135 at coverage
+0.930 -> 0.856; untouched-benchmark guardrail decided balanced
+accuracy 0.869 -> 0.887, fake-as-authentic 0.244 -> 0.200), so
+low-scoring fakes read INCONCLUSIVE, not authentic. Temporal/TTA
+variants tested the same day (4-frame mean-embedding, flip TTA,
+per-frame aggregation, temporal-spread members, Platt refits) raised
+AUC but lowered operating-point balanced accuracy and were **not**
+integrated. Latest full-ensemble video measurement under the
+like-for-like 4-frame cached-embedding reconstruction protocol
+(absolute numbers differ from the shipped 12-frame protocol above):
+untouched FF++ benchmark AUC **0.9000**, EER 0.141, TPR@0.5 0.744,
+TNR@0.5 0.975, balanced accuracy 0.859, NeuralTextures 0.734
+(weakest); dev AUC 0.919, LOFO mean/worst 0.913/0.809.
 Celeb-DF effect of both changes is a prediction, not a measured
 result, until the sealed re-run. Attribution: `docs/competition/COMMUNITYFORENSICS_NOTICE.md`,
 `docs/competition/DINOV2_NOTICE.md`, `docs/competition/UNIVFD_NOTICE.md`.
@@ -169,7 +183,7 @@ troubleshooting: [docs/competition/DEMO.md](docs/competition/DEMO.md).
 | **Image** | Trained face-manipulation model (skin-cascade localisation + region forensic features, openly licensed still faces) when a face passes the gate, plus noise/ELA/FFT/blockiness heuristic evidence | Face score or heuristic fallback, suspicious-region heatmap |
 | **Video** | PNG frame sampling (native res. capped 960 px, OpenCV fallback without ffmpeg), per-frame face model with pooled face-logit aggregation, temporal flicker | Pooled face score, suspicious frames/intervals on the original timeline |
 | **Audio** | Voice activity, spectral flatness/centroid, mel-filterbank dynamics, pitch jitter | Suspicious audio intervals, waveform/spectrogram data |
-| **Audio-visual** | Mouth-motion vs. audio-envelope lag correlation at 25 fps, silence trimmed from both streams by the same bounds | Synchronisation verdict (IN_SYNC / OUT_OF_SYNC / INCONCLUSIVE with score=None) with dubbing/delay caveats; trained SyncNet-style backend operator-supplied only, weights not bundled |
+| **Audio-visual** | Derivative-matched DSP channel v2: \|diff(smoothed audio envelope)\| correlated with smoothed mouth-motion (frame-difference magnitude) at 25 fps, silence trimmed from both streams by the same bounds; constructed-clip AUC 0.974-0.982 (labelled constructed, not real speech) | Synchronisation verdict (IN_SYNC / OUT_OF_SYNC / INCONCLUSIVE with score=None) with dubbing/delay caveats; trained SyncNet-style backend operator-supplied only, weights not bundled |
 | **Provenance** | SHA-256, EXIF/XMP/container metadata, C2PA/JUMBF credential markers | Independent provenance status — absence of C2PA is never treated as manipulation |
 | **Fusion** | Weighted fusion + learned logistic fusion, calibration, uncertainty, contradiction detection | Final category with missing-modality handling |
 
@@ -379,12 +393,25 @@ Celeb-DF/FaceForensics++ face-swap proof; see
 Real-data benchmarks have been run: ASVspoof 2019 LA subsample
 (official partitions, unseen eval attacks, identical seed-42 eval
 set) - integrated LFCC + CQCC-like extra + prosody/physiology (phys)
-front-end MLP ensembles plus a one-class bona-fide phys member
-(PCA64 + diagonal GMM), equal 0.25-weight fusion ROC-AUC 0.9797,
-EER 0.0644 (weakest unseen attacks A17 0.868 / A18 0.882, both
-voice conversion; previous component set without the one-class
-member 0.976 / 0.072; extra-front-end MLP alone 0.978 / 0.077;
-earlier stacking fusion 0.961 / 0.100); DSP logistic regression alone 0.831 / 0.238; shipped
+front-end MLP ensembles plus two one-class bona-fide members
+(phys PCA64 + diagonal GMM, and since 2027-01-01 an extra-front-end
+439-d PCA32 + diagonal GMM k=4 member at fusion weight 0.10,
+selected by train leave-one-attack-out AUC 0.9195 -> 0.9241 /
+EER 0.1613 -> 0.1549), ROC-AUC **0.9793**, EER **0.0624** on the
+same eval subsample (previous fusion 0.9797 / 0.0644 — AUC point
+estimate -0.0004 within noise, EER and threshold accuracy improve;
+weakest unseen attacks A17 0.873 / A18 0.871, both voice conversion;
+component set without any one-class member 0.976 / 0.072;
+extra-front-end MLP alone 0.978 / 0.077; earlier stacking fusion
+0.961 / 0.100). Audio-visual v2 (above) measured AUC 0.974-0.982 on
+**constructed** syllable-burst clips across three seeds (was
+0.874-0.876 for the level-envelope channel) — constructed evidence
+only, not real-speech or deepfake proof; inconclusive rate ~0.10.
+Still-face operating threshold is 0.39 (was 0.4811, dev-only
+selection maximising mean balanced accuracy over
+morph/synthetic/own-local/256 px dev protocols, 0.910 -> 0.919;
+AUC/EER unchanged). Evidence:
+`benchmarks/strengthening_2027_01_01.json`. DSP logistic regression alone 0.831 / 0.238; shipped
 heuristic AUC 0.517 (chance level). Image pipeline: CIFAKE
 (32x32 AI-generated vs real, MIT-stated, **not face deepfake**)
 forensic/frequency logistic regression test ROC-AUC 0.955,

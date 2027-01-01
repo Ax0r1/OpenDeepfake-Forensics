@@ -420,6 +420,11 @@ def load_checkpoint(path=None):
             return None
         if ck.get("phys") and ck.get("phys_dim") != PHYS_DIM:
             return None
+        eoc = ck.get("extra_oc")
+        if eoc is not None:
+            from .audio_extra_oc import valid_extra_oc
+            if not valid_extra_oc(eoc):
+                return None
         oc = ck.get("phys_oc")
         if oc is not None:
             if (not isinstance(oc, dict)
@@ -520,6 +525,11 @@ def predict(ck, pooled, dsp_features=None, extra=None, phys=None):
             components["extra_logreg"] = extra_logreg_z
     phys_mlp = None
     phys_oc_score = None
+    extra_oc_score = None
+    if extra is not None and ck.get("extra_oc"):
+        from .audio_extra_oc import extra_oc_score as _extra_oc_score
+        extra_oc_score = _extra_oc_score(ck["extra_oc"], extra)
+        components["extra_oc_gmm"] = extra_oc_score
     if phys is not None and ck.get("phys"):
         ph = ck["phys"]
         xp = np.clip((np.asarray(phys, dtype=np.float64) - np.array(ph["mu"]))
@@ -559,6 +569,7 @@ def predict(ck, pooled, dsp_features=None, extra=None, phys=None):
             "extra_member_score_std": extra_std,
             "phys_mlp_score": phys_mlp,
             "phys_oc_score": phys_oc_score,
+            "extra_oc_score": extra_oc_score,
             "extra_logreg_score": (_sigmoid(extra_logreg_z)
                                    if extra_logreg_z is not None else None),
             "dsp_logreg_score": _sigmoid(dsp_z) if dsp_z is not None else None,

@@ -1,0 +1,232 @@
+{
+ "date": "2027-01-01",
+ "distance_to_0_90": {
+  "audio_eval_auc": "0.9793 (above by 0.079); LOAO unseen-attack AUC 0.9241 (above by 0.024); weakest eval attacks A18 0.870 / A17 0.873 (below by ~0.03)",
+  "audio_visual_constructed_auc": "0.974-0.982 framediff synthetic (above); real-speech AV accuracy NOT RUN -- no licensed AV data, distance unknown",
+  "still_face": "morph eval AUC 0.9962 / bundled sample 0.982 (above); synthetic eval 0.9765 (above); own-local dev 0.8953 (below by 0.005) / eval 0.9347 (above); img256 eval 0.9921 (above); balanced accuracy at threshold is the weak operating metric (local eval 0.7649)"
+ },
+ "kept": [
+  {
+   "before_after": {
+    "dev_auc": [
+     0.9998,
+     0.9996
+    ],
+    "dev_eer": [
+     0.0033,
+     0.0067
+    ],
+    "eval_accuracy_at_threshold": [
+     0.8954,
+     0.8994
+    ],
+    "eval_auc_guard": [
+     0.9797,
+     0.9793
+    ],
+    "eval_balanced_accuracy_at_threshold": [
+     0.8948,
+     0.8988
+    ],
+    "eval_eer_guard": [
+     0.0644,
+     0.0624
+    ],
+    "eval_weakest_attacks_auc": {
+     "A17": [
+      0.8684,
+      0.8732
+     ],
+     "A18": [
+      0.8815,
+      0.8705
+     ]
+    },
+    "loao_auc": [
+     0.9195,
+     0.9241
+    ],
+    "loao_eer": [
+     0.1613,
+     0.1549
+    ]
+   },
+   "caveats": "Eval AUC point estimate drops 0.0004 (n=994, within noise; EER and threshold accuracy improve); LOAO gain is the selection evidence (n=11574). 36-candidate multiple-comparison inflation applies. A18 drops 0.011, A17 gains 0.005. Full official eval and cross-dataset behaviour NOT RUN.",
+   "change": "Second one-class bona-fide member on the 439-d extra front end (bona-fide-only scaler + PCA32 + diagonal GMM k=4), fusion weight 0.10, shipped components scaled to 0.225 each; Platt + threshold refit on dev only. src/opendeepfake/audio_extra_oc.py, scripts/add_audio_extra_oc.py.",
+   "channel": "audio",
+   "selection": "36 one-class candidates (6 front ends x GMM1/2/4, Mahalanobis, reconstruction, kNN) scored by train leave-one-attack-out (same folds as shipped; base reproduced exactly LOAO AUC 0.9195/EER 0.1613) + dev gate. Extra-front-end OC family consistently improved LOAO; CQCC-only OC hurt (0.909-0.911) and was rejected. Weight 0.10 = smallest weight within 0.0005 LOAO AUC of grid max with best LOAO EER (robust shrinkage, not argmax 0.15)."
+  },
+  {
+   "before_after_framediff_motion_seeds_101_303_404": {
+    "auc": [
+     [
+      0.8738,
+      0.9815
+     ],
+     [
+      0.8764,
+      0.9735
+     ],
+     [
+      0.8756,
+      0.9782
+     ]
+    ],
+    "eer": [
+     [
+      0.2443,
+      0.0592
+     ],
+     [
+      0.2456,
+      0.0862
+     ],
+     [
+      0.2278,
+      0.0695
+     ]
+    ],
+    "inconclusive_rate": [
+     [
+      0.003,
+      0.103
+     ],
+     [
+      0.009,
+      0.094
+     ],
+     [
+      0.025,
+      0.103
+     ]
+    ],
+    "offset_mae_shifted_s": [
+     [
+      0.0836,
+      0.0604
+     ],
+     [
+      0.0815,
+      0.0621
+     ],
+     [
+      0.0805,
+      0.0602
+     ]
+    ],
+    "unrelated_audio_inconclusive_rate": [
+     [
+      0.125,
+      0.325
+     ],
+     [
+      0.2,
+      0.25
+     ],
+     [
+      0.225,
+      0.325
+     ]
+    ]
+   },
+   "before_after_level_motion_auc": [
+    [
+     0.9404,
+     0.9783
+    ],
+    [
+     0.9466,
+     0.96
+    ],
+    [
+     0.9404,
+     0.9773
+    ]
+   ],
+   "caveats": "Constructed clips only; not real speech, not deepfake proof. Inconclusive rate rises to ~0.10. Unrelated audio is still mostly scored (not inconclusive) -- a known weakness, improved but not solved. Real-clip calibration still requires licensed AV data.",
+   "change": "Derivative-matched DSP channel v2: |diff(smoothed audio envelope)| correlated with smoothed mouth-motion (frame-difference magnitude), replacing level-envelope correlation. src/opendeepfake/av_sync_v2.py, checkpoints/av_calibration_v2.json (refit on the same constructed genuine-vs-shifted protocol), detector wired to v2; v1 channel untouched.",
+   "channel": "audio_visual",
+   "constructed_calibration": "v2 Platt a=9.30958 b=-4.186365, raw AUC 1.0, n=32, offset recovery clip0 genuine IN_SYNC 0.0505, +0.24 s OUT_OF_SYNC 0.9913, leading-silence IN_SYNC. Genuine offset bias +0.039 s on constructed clip0 (v1: +0.019 s).",
+   "selection": "Constructed syllable-burst clips (40/seed, shifts 0/+-0.08/+-0.16/+-0.24/+0.40 s, noise SNR 8-25 dB/none), genuine vs |shift|>=0.16 s. Variants: level (shipped), signed diff, abs-diff, abs-diff smoothed/sqrt/log, level+abs-diff, spectral flux, level+flux, rank, smoothing widths, gate grid. Abs-diff selected on seed 101, confirmed on seeds 303/404."
+  },
+  {
+   "before_after": {
+    "dev_balanced_accuracy": {
+     "img256": [
+      0.9666,
+      0.9674
+     ],
+     "local": [
+      0.742,
+      0.7609
+     ],
+     "morph": [
+      0.9549,
+      0.9757
+     ],
+     "synthetic": [
+      0.9779,
+      0.9706
+     ]
+    },
+    "dev_mean_balanced_accuracy_4_protocols": [
+     0.9104,
+     0.9186
+    ],
+    "eval_guard_balanced_accuracy": {
+     "augmented": [
+      0.975,
+      0.9775
+     ],
+     "img256": [
+      0.9674,
+      0.9674
+     ],
+     "local": [
+      0.7457,
+      0.7649
+     ],
+     "morph": [
+      0.9538,
+      0.951
+     ],
+     "synthetic": [
+      0.8894,
+      0.8894
+     ]
+    },
+    "eval_guard_mean_balanced_accuracy_4_protocols": [
+     0.8891,
+     0.8932
+    ]
+   },
+   "caveats": "Threshold is reported as dev_threshold and used by face_quick; the fused score itself is unchanged. Synthetic dev balanced accuracy drops 0.007; eval morph drops 0.003.",
+   "change": "Operating threshold 0.4811 -> 0.39, selected on dev only maximising mean balanced accuracy over morph/synthetic/own-local/img256 dev protocols. scripts/face_threshold_strengthen.py. AUC/EER unchanged.",
+   "channel": "still_face"
+  }
+ ],
+ "rejected": [
+  {
+   "candidate": "One-class members on CQCC-only (0:168), LFCC, extra-tail, phys-red (as addition), extra+phys concat; Mahalanobis/reconstruction/kNN variants; replacing phys_oc with candidate",
+   "channel": "audio",
+   "evidence": "LOAO fused AUC 0.909-0.9234, all below kept extra GMM4 (0.9246 at w=0.15 / 0.9241 at w=0.10); CQCC OC hurt LOAO (0.909-0.911 vs base 0.9195). Extra+phys GMM2 was runner-up (0.9234/0.1522) -- not stacked with the winner post hoc."
+  },
+  {
+   "candidate": "39 one-class/disagreement fusion members (6 feature subsets x GMM1/2/4, Mahalanobis, reconstruction, kNN; member std/range, MLP-logreg disagreement)",
+   "channel": "still_face",
+   "evidence": "Best dev mean AUC gain +0.0012 (boundary/contrast reconstruction, w=1.0: dev local 0.8953->0.9002) but eval guard img256 AUC 0.9921->0.9697 -- regression, rejected. All other candidates dev mean AUC gain <=+0.0007."
+  },
+  {
+   "candidate": "Signed-diff envelope, spectral flux, level+flux, level+abs-diff, abs-diff smoothed/sqrt/log, rank, no-smoothing, smooth5, forward-diff alignment, relaxed gates",
+   "channel": "audio_visual",
+   "evidence": "Flux AUC 0.55-0.59 (framediff), signed-diff 0.44-0.46, level+abs-diff 0.932-0.938, abs-diff smoothed 0.949-0.960, forward-diff 0.80-0.81 -- all below abs-diff 0.974-0.982. Relaxed gates did not change matched-clip inconclusive rate and reduced unrelated-audio inconclusive rate; shipped gate kept."
+  },
+  {
+   "channel": "still_face",
+   "candidate": "8 extra MLP members (seeds 200-207, same recipe/two-resolution split) averaged with shipped 8 (16-member ensemble)",
+   "evidence": "Dev local AUC 0.8953->0.8908, dev augmented 0.9814->0.9808, dev img256 0.9915->0.9906 (morph +0.0004, synthetic flat); eval local 0.9347->0.9332. Seed-averaging did not help; rejected, checkpoint members unchanged."
+  }
+ ],
+ "scope": "Audio / AV / still-face strengthening from existing lawful data and patterns only. No Celeb-DF data read, tuned on, or scored. No push. Selection on train LOAO / dev / synthetic seed A; eval and held-out seeds are guards only.",
+ "version": "1.1.0 (unchanged)"
+}

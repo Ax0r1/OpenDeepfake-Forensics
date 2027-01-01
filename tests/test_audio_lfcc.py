@@ -95,7 +95,8 @@ class TestLfcc(unittest.TestCase):
         self.assertIsNotNone(out["extra_mlp_score"])
         self.assertIsNotNone(out["extra_logreg_score"])
         self.assertEqual(set(out["component_logits"]),
-                         {"lfcc_mlp", "extra_mlp", "extra_logreg", "dsp_logreg"})
+                         {"lfcc_mlp", "extra_mlp", "extra_logreg", "dsp_logreg",
+                          "extra_oc_gmm"})
         # legacy call without extra still returns a defined score
         legacy = predict(ck, np.zeros(FEATURE_DIM), dsp)
         self.assertGreaterEqual(legacy["score"], 0.0)
@@ -109,7 +110,8 @@ class TestLfcc(unittest.TestCase):
         self.assertEqual(ck["phys_oc"]["phys_dim"], PHYS_DIM)
         weights = ck["fusion"]["weights"]
         for name in ("lfcc_mlp", "extra_mlp", "phys_mlp", "phys_oc_gmm"):
-            self.assertEqual(weights[name], 0.25)
+            # 0.225 each since the 2027-01-01 extra_oc member (0.10)
+            self.assertEqual(weights[name], 0.225)
             self.assertIn(name, ck["fusion"]["logit_mu"])
             self.assertGreater(ck["fusion"]["logit_sd"][name], 0)
         rng = np.random.default_rng(4)

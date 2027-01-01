@@ -1,0 +1,48 @@
+{
+  "status": "FITTED",
+  "platt_a": 9.30958,
+  "platt_b": -4.186365,
+  "inconclusive_band": [
+    0.35,
+    0.65
+  ],
+  "auc_raw_score": 1.0,
+  "n": 32,
+  "n_inconclusive": 0,
+  "calibrates": "genuine vs time-shifted audio (offset detection), NOT deepfake detection",
+  "channel": "av-sync-absdiff-envelope-correlation-v2",
+  "provenance": "Constructed clips in scripts/calibrate_av_v2.py (same generator/protocol as scripts/video_quick.py av_calibration): mouth-ROI darkening synced to speech-burst audio, genuine vs time-shifted (0.24/0.40/-0.24 s), silence trimmed identically, scored through the v2 abs-diff channel.",
+  "offset_recovery_clip0": {
+    "0.0": {
+      "verdict": "IN_SYNC",
+      "offset_s": 0.0394,
+      "score": 0.0505
+    },
+    "0.12": {
+      "verdict": "OUT_OF_SYNC",
+      "offset_s": 0.1598,
+      "score": 0.9555
+    },
+    "0.24": {
+      "verdict": "OUT_OF_SYNC",
+      "offset_s": 0.2807,
+      "score": 0.9913
+    },
+    "0.4": {
+      "verdict": "OUT_OF_SYNC",
+      "offset_s": 0.4412,
+      "score": 0.9939
+    },
+    "-0.24": {
+      "verdict": "OUT_OF_SYNC",
+      "offset_s": -0.2012,
+      "score": 0.9798
+    }
+  },
+  "leading_silence_0.8s": {
+    "verdict": "IN_SYNC",
+    "offset_s": 0.0394,
+    "score": 0.0505
+  },
+  "limits": "Constructed mouth-motion/audio clips; calibrates offset detection only. Not real speech, not deepfake proof; real-clip calibration still requires licensed AV data."
+}

@@ -18,20 +18,31 @@ doc). It is a benchmark artefact, NOT integrated into the shipped
 image detector and not a face-deepfake model.
 Audio checkpoint `checkpoints/audio_lfcc_mlp_asvspoof2019.json`:
 LFCC + CQCC-like extra + prosody/physiology (phys) front-end MLP
-ensembles plus a one-class bona-fide phys member (bona-fide-only
-scaler + PCA64 + diagonal GMM k=2, raw score standardised by LOAO
-OOF statistics), equal 0.25-weight standardised fusion (extra-logreg
-and DSP components excluded by leave-one-attack-out selection),
-trained on ASVspoof 2019 LA
-(ODC-By 1.0, English TTS/VC; subsample eval AUC 0.9797, EER 0.0644,
-weakest unseen attacks A17 0.868 / A18 0.882; previous component
+ensembles plus two one-class bona-fide members (phys: bona-fide-only
+scaler + PCA64 + diagonal GMM k=2; extra front end since 2027-01-01:
+439-d bona-fide-only scaler + PCA32 + diagonal GMM k=4 at fusion
+weight 0.10, other components scaled to 0.225 each, Platt/threshold
+refit on dev only; selected by train leave-one-attack-out AUC
+0.9195 -> 0.9241, EER 0.1613 -> 0.1549), standardised fusion
+(extra-logreg and DSP components excluded by leave-one-attack-out
+selection), trained on ASVspoof 2019 LA
+(ODC-By 1.0, English TTS/VC; subsample eval AUC 0.9793, EER 0.0624;
+previous fusion 0.9797/0.0644, AUC -0.0004 within noise at n=994,
+EER/threshold accuracy improve; weakest unseen attacks A17 0.873 /
+A18 0.871; previous component
 set without the one-class member 0.976/0.072, extra-MLP component
 0.978/0.077 — see
 benchmark doc for protocol and limits). Integrated as the default
 audio score; not AASIST/RawNet2/wav2vec and not proof of spoofing.
-Audio-visual channel: mouth-motion/audio-envelope lag correlation
-at 25 fps with identical silence trimming of both streams and an
-INCONCLUSIVE band (score=None, excluded from fusion). It measures
+Audio-visual channel v2 (2027-01-01): derivative-matched DSP —
+|diff(smoothed audio envelope)| correlated with smoothed
+mouth-motion (frame-difference magnitude) at 25 fps, identical
+silence trimming of both streams, INCONCLUSIVE band (score=None,
+excluded from fusion), calibration `checkpoints/av_calibration_v2.json`.
+Constructed syllable-burst clips only: AUC 0.974-0.982 across three
+seeds (level-envelope v1: 0.874-0.876), inconclusive rate ~0.10,
+unrelated audio still mostly scored (known weakness). This is
+constructed evidence, NOT real-speech accuracy. It measures
 synchronisation, not fakeness; the DSP backend is an uncalibrated
 heuristic proxy, not a trained SyncNet, and no SyncNet weights are
 bundled or downloaded (Oxford model: research use under CC
@@ -46,7 +57,10 @@ CC BY 4.0, FFHQ-CC per-photo CC-BY/PDM/CC0, Syn-Vis CC0, plus
 self-generated local manipulations of train reals). Identity-
 disjoint eval (dev-recalibrated 2026-12-30, members unchanged:
 0.8/0.2 MLP/logreg fusion + small-face logit offset, both
-dev-selected): morph AUC 0.996/EER 0.029, synthetic AUC
+dev-selected; operating threshold 0.39 since 2027-01-01, was
+0.4811, dev-only mean-balanced-accuracy selection over
+morph/synthetic/own-local/256 px dev protocols 0.910 -> 0.919,
+AUC/EER unchanged): morph AUC 0.996/EER 0.029, synthetic AUC
 0.977/EER 0.070, local-manipulation AUC 0.935, 256 px diagnostic
 AUC 0.992; gate coverage 40-100% by stratum on the current
 cache/gate row set (counts drift slightly from the original
@@ -99,7 +113,7 @@ selected on val pairs only: dev AUC 0.913, untouched benchmark
 AUC 0.916, EER 0.194, real false-flag 1/40; per family Deepfakes
 0.984, FaceSwap 0.963, Face2Face 0.918, NeuralTextures 0.799
 (weakest). UnivFD alone: dev 0.746, benchmark 0.728. Bounded
-subset. Sealed Celeb-DF 60-video subset (2026-12-31): AUC 0.898, EER 0.233, acc@0.5 0.533 (TPR 0.10/TNR 0.967); after dev-only +0.6 Platt bias recalibration, measured on the sealed subset: AUC 0.898, EER 0.233, acc@0.5 0.567 (TPR 0.167/TNR 0.967), coverage 100%. UnivFD then moved from probability blend to standardised z-space member, greedy weights/Platt/bias re-selected on FF++ dev only (dev balanced acc 0.852->0.871; untouched benchmark 0.825->0.853, TPR 0.70->0.78, TNR 0.95->0.925; cached-embedding reconstruction). Verdict band asymmetric (authentic <0.35, inconclusive 0.35-0.60). Celeb-DF effect unmeasured until sealed re-run; Celeb-DF never used for tuning. Full power needs the optional side
+subset. Sealed Celeb-DF 60-video subset (2026-12-31): AUC 0.898, EER 0.233, acc@0.5 0.533 (TPR 0.10/TNR 0.967); after dev-only +0.6 Platt bias recalibration, measured on the sealed subset: AUC 0.898, EER 0.233, acc@0.5 0.567 (TPR 0.167/TNR 0.967), coverage 100%. UnivFD then moved from probability blend to standardised z-space member, greedy weights/Platt/bias re-selected on FF++ dev only (dev balanced acc 0.852->0.871; untouched benchmark 0.825->0.853, TPR 0.70->0.78, TNR 0.95->0.925; cached-embedding reconstruction). Verdict band asymmetric (authentic <0.25, inconclusive 0.25-0.60; lower edge 0.35 -> 0.25 selected 2027-01-01 on FF++ dev + LOFO-OOF video scores, untouched-benchmark guardrail decided balanced acc 0.869 -> 0.887, fake-as-authentic 0.244 -> 0.200, coverage 0.920 -> 0.875). Celeb-DF effect unmeasured until sealed re-run; Celeb-DF never used for tuning. Full power needs the optional side
 downloads (core alone AUC 0.655; +CommunityForensics 0.703;
 +DINOv2-Large 0.773; full ensemble 0.907; +UnivFD head 0.916):
 one command `python scripts/download_checkpoints.py download all`
@@ -109,8 +123,10 @@ benchmarks/bigmodel_results.json,
 docs/competition/DINOV2_NOTICE.md and
 docs/competition/COMMUNITYFORENSICS_NOTICE.md and
 docs/competition/UNIVFD_NOTICE.md. AV lip-sync scores use
-a constructed-clip calibration (`checkpoints/av_calibration.json`,
+a constructed-clip calibration (`checkpoints/av_calibration_v2.json`,
 offset detection only, not deepfake detection).
 
 
 Celeb-DF sealed 60-video subset, latest measured configuration: AUC 0.89, EER 0.1667, TPR@0.5 0.30, TNR@0.5 0.9667, coverage 100%. Guarded pass afterwards (dev + leave-one-family-out selection only, no Celeb-DF training/tuning): clipdinoT1000 replaced by clipdinoT10000; dev AUC 0.917 -> 0.918, LOFO mean 0.868 -> 0.875 and worst family 0.693 -> 0.704, untouched FF++ benchmark AUC 0.913 -> 0.912, TPR 0.781 -> 0.794, TNR 0.900 -> 0.875 (cached-embedding reconstruction). Celeb-DF effect is a prediction until the sealed subset is re-run. Overnight 2027-01-01: FaceShifter-inclusive CLIP+DINO ridge head (lambda=10000; FaceShifter was previously unused training signal) added at weight 0.1, dev+LOFO selection only, shipped Platt unchanged. Like-for-like 4-frame reconstruction (absolute numbers differ from the shipped 12-frame protocol): dev AUC 0.885->0.891, EER 0.170->0.167, TNR 0.742->0.839, TPR 0.801->0.782; untouched benchmark AUC 0.873->0.878, EER 0.181->0.172, TPR 0.725 unchanged, TNR 0.900->0.925. SBI self-blend head (dev-SBI AUC 0.919) was tried and rejected for weaker transfer. No Celeb-DF training/tuning; Celeb-DF effect is a prediction until the sealed subset is re-run. Diverse-signal pass 2027-01-01 (self-generated manipulations from FF++ train originals only, augmentation-robust and pattern/one-class members; greedy dev+LOFO selection with untouched-benchmark guardrail veto, shipped Platt unchanged, no Celeb-DF training/tuning): SBI-style self-blend synthetic CLIP head (weight 0.2), one-class PCA64 residual on boundary/frequency features (0.2), augmentation-only CLIP head (0.1) and pattern+CLIP ridge head (0.1) added. Like-for-like 4-frame cached-embedding reconstruction: dev AUC 0.891->0.919, EER 0.167->0.125, TPR@0.5 0.782->0.776, TNR@0.5 0.839->0.968; LOFO mean/worst 0.889/0.784->0.913/0.809; untouched FF++ benchmark AUC 0.878->0.900, EER 0.172->0.141, TPR 0.725->0.744, TNR 0.925->0.975, balanced acc 0.825->0.859 (NeuralTextures 0.725->0.734, still weakest). Cross-identity face-swap synth, FF+synth combined, family-group/fammax, temporal-diff, one-class embedding-residual, prototype and embedding-noise/mixup heads were tried guarded and rejected. Celeb-DF effect is a prediction until the sealed subset is re-run; still-image, simulation and audio paths unchanged.
+
+Strengthening pass 2027-01-01 (evidence `benchmarks/strengthening_2027_01_01.json`; version stays 1.1.0; no Celeb-DF training/tuning): audio extra-front-end one-class member (eval AUC 0.9793, EER 0.0624, above), AV derivative-matched channel v2 (constructed AUC 0.974-0.982, labelled constructed), still-face threshold 0.4811 -> 0.39, inconclusive-band lower edge 0.35 -> 0.25 (above). Video ensemble under the like-for-like 4-frame cached-embedding reconstruction protocol: untouched FF++ benchmark AUC 0.9000, EER 0.141, TPR@0.5 0.744, TNR@0.5 0.975, balanced acc 0.859, NeuralTextures 0.734 weakest (absolute numbers differ from the shipped 12-frame protocol; do not compare directly with the 0.916 figure). Tested and rejected the same day under a no-regression guardrail: 4-frame mean/median/trim embedding aggregation and flip TTA (AUC/EER/NeuralTextures up, operating-point balanced acc down 0.016-0.031), per-frame aggregation, temporal-spread/diff members, OOF stacking, Platt/isotonic refits, and additional video backbone/head candidates (all regressed the untouched benchmark). No video-model change was integrated from those passes.
