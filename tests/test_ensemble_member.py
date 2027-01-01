@@ -33,7 +33,7 @@ class TestEnsembleOptional(unittest.TestCase):
     def test_shipped_config_loads(self):
         cfg = load_ensemble_config()
         self.assertIsNotNone(cfg)
-        self.assertAlmostEqual(sum(cfg["weights"].values()), 1.4)
+        self.assertAlmostEqual(sum(cfg["weights"].values()), 2.0)
         # UnivFD is a standardised z-space member, not a blend.
         self.assertAlmostEqual(cfg["weights"]["univfd"], 0.2)
         self.assertIn("univfd", cfg["member_dev_stats"])
@@ -45,6 +45,25 @@ class TestEnsembleOptional(unittest.TestCase):
             cfg["univfd"]["alpha_dev_selected"], 0.15)
         self.assertAlmostEqual(
             cfg["univfd"]["ensemble_benchmark_auc"], 0.9159)
+        # Diverse-signal pass 2027-01-01 members.
+        self.assertAlmostEqual(cfg["weights"]["sbiSyn100"], 0.2)
+        self.assertAlmostEqual(cfg["weights"]["ocFeatResid"], 0.2)
+        self.assertAlmostEqual(cfg["weights"]["augClip100"], 0.1)
+        self.assertAlmostEqual(cfg["weights"]["patternClip1000"], 0.1)
+        self.assertEqual(len(cfg["heads"]["sbiSyn100"]["coef"]), 768)
+        self.assertEqual(cfg["heads"]["sbiSyn100"]["input"], "clip")
+        self.assertEqual(len(cfg["heads"]["augClip100"]["coef"]), 768)
+        self.assertEqual(
+            len(cfg["heads"]["patternClip1000"]["coef"]), 1803)
+        self.assertEqual(cfg["heads"]["patternClip1000"]["input"],
+                         "featclip")
+        self.assertEqual(len(cfg["oc_feat"]["basis"]), 64)
+        self.assertEqual(len(cfg["oc_feat"]["basis"][0]), 1035)
+        for name in ("sbiSyn100", "ocFeatResid", "augClip100",
+                     "patternClip1000"):
+            self.assertIn(name, cfg["member_dev_stats"])
+        after = cfg["diverse_pass_2027_01_01"]["after"]
+        self.assertAlmostEqual(after["bench_auc"], 0.9, places=3)
 
 
 if __name__ == "__main__":

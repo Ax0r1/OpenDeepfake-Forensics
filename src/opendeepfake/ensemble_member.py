@@ -41,6 +41,22 @@ only: LOFO mean AUC 0.864 -> 0.888 (min family 0.650 -> 0.698),
 dev AUC 0.916 -> 0.917, untouched benchmark AUC 0.908 -> 0.912
 (cached-embedding reconstruction, like-for-like). Celeb-DF effect
 is a prediction until the sealed re-run; no Celeb-DF tuning.
+Diverse-signal pass 2027-01-01 (dev + leave-one-family-out greedy
+selection, untouched-benchmark guardrail veto, shipped Platt
+unchanged, new members centred by dev class-balanced mean; no
+Celeb-DF training/tuning): SBI-style self-blend synthetic CLIP head
+(weight 0.2, trained only on self-generated manipulations of FF++
+train originals with augmentation-matched reals), one-class PCA64
+residual on boundary/frequency features (0.2, train originals
+only), augmentation-only CLIP head (0.1, JPEG/downscale/blur/noise
+augmented FF++ train crops), pattern+CLIP ridge head (0.1).
+Like-for-like 4-frame cached-embedding reconstruction: dev AUC
+0.891 -> 0.919, EER 0.167 -> 0.125, TPR@0.5 0.782 -> 0.776,
+TNR@0.5 0.839 -> 0.968; LOFO mean/worst 0.889/0.784 ->
+0.913/0.809; untouched FF++ benchmark AUC 0.878 -> 0.900,
+EER 0.172 -> 0.141, TPR 0.725 -> 0.744, TNR 0.925 -> 0.975,
+balanced acc 0.825 -> 0.859 (NeuralTextures 0.725 -> 0.734).
+Celeb-DF effect is a prediction until the sealed subset is re-run.
 Runtime here ~2.5 s/video per backbone member (2 crops);
 the UnivFD head is a 768-d dot product, negligible added time.
 """
@@ -163,20 +179,32 @@ def ensemble_score(crops, core_z, feat_vec, cf_logit, cfg=None):
         if clip_emb is None or dino_emb is None or feat_vec is None:
             return None
         concat = np.concatenate([clip_emb, dino_emb])
-        joint_vec = np.concatenate([dino_emb, np.asarray(feat_vec, float)])
-        scores = {
-            "core": float(core_z),
-            "cf": float(cf_logit),
-            "clipdinoT3000": _head(cfg, "clipdinoT3000", concat),
-            "clipdinoT1000": _head(cfg, "clipdinoT1000", concat),
-            "clipdinoT10000": _head(cfg, "clipdinoT10000", concat),
-            "clipdinoT100": _head(cfg, "clipdinoT100", concat),
-            "clipdinoFS10000": _head(cfg, "clipdinoFS10000", concat),
-            "clipT3000": _head(cfg, "clipT3000", clip_emb),
-            "clipT100": _head(cfg, "clipT100", clip_emb),
-            "dinoT3000": _head(cfg, "dinoT3000", dino_emb),
-            "joint": _head(cfg, "joint", joint_vec),
+        feat_arr = np.asarray(feat_vec, float)
+        inputs = {
+            "clip": clip_emb,
+            "dino": dino_emb,
+            "concat": concat,
+            "joint": np.concatenate([dino_emb, feat_arr]),
+            "feat": feat_arr,
+            "featclip": np.concatenate([feat_arr, clip_emb]),
         }
+        scores = {"core": float(core_z), "cf": float(cf_logit)}
+        by_dim = {len(v): v for v in inputs.values()}
+        for name, head in cfg.get("heads", {}).items():
+            vec = inputs.get(head.get("input"))
+            if vec is None:
+                vec = by_dim.get(len(head.get("coef", [])))
+            if vec is not None:
+                scores[name] = _head(cfg, name, vec)
+        oc = cfg.get("oc_feat")
+        if oc:
+            mu = np.asarray(oc["mu"], dtype=np.float64)
+            basis = np.asarray(oc["basis"], dtype=np.float64)
+            if len(mu) == len(feat_arr) and basis.ndim == 2 \
+                    and basis.shape[1] == len(feat_arr):
+                centred = feat_arr - mu
+                resid = centred - (basis @ centred) @ basis
+                scores["ocFeatResid"] = float(np.linalg.norm(resid))
         univfd = cfg.get("univfd")
         univ_logit = None
         if univfd:

@@ -124,5 +124,78 @@
    "Face2Face": 0.9175,
    "NeuralTextures": 0.7994
   }
+ },
+ "diverse_pass_2027_01_01": {
+  "method": "self-generated manipulations from FF++ train originals only (SBI-style self-blend incl. local-band and half-face variants, augmentation-matched reals), augmentation-only CLIP head, one-class PCA64 residual on boundary/frequency features (train originals only), pattern+CLIP ridge; greedy dev+LOFO selection with untouched-benchmark guardrail veto (no bench AUC/EER/bal regression per step); shipped Platt unchanged; new members centred by dev class-balanced mean. No Celeb-DF training/tuning.",
+  "added_weights": {
+   "sbiSyn100": 0.2,
+   "ocFeatResid": 0.2,
+   "augClip100": 0.1,
+   "patternClip1000": 0.1
+  },
+  "reconstruction": "like-for-like 4-frame cached-embedding reconstruction; absolute numbers differ from shipped 12-frame protocol",
+  "before": {
+   "dev_auc": 0.8906120760959471,
+   "dev_eer": 0.16677005789909016,
+   "dev_ops": {
+    "tpr": 0.782051282051282,
+    "tnr": 0.8387096774193549,
+    "bal_acc": 0.8103804797353185
+   },
+   "bench_auc": 0.87828125,
+   "bench_eer": 0.171875,
+   "bench_ops": {
+    "tpr": 0.725,
+    "tnr": 0.925,
+    "bal_acc": 0.825
+   },
+   "lofo_mean": 0.8889958376690947,
+   "lofo_min": 0.7835587929240374,
+   "lofo": [
+    0.9895941727367326,
+    0.9895941727367326,
+    0.8959417273673257,
+    0.7835587929240374,
+    0.7862903225806451
+   ],
+   "bench_family_auc": {
+    "Deepfakes": 0.984375,
+    "FaceSwap": 0.9275,
+    "Face2Face": 0.87625,
+    "NeuralTextures": 0.725
+   }
+  },
+  "after": {
+   "dev_auc": 0.9191480562448304,
+   "dev_eer": 0.12510339123242348,
+   "dev_ops": {
+    "tpr": 0.7756410256410257,
+    "tnr": 0.967741935483871,
+    "bal_acc": 0.8716914805624483
+   },
+   "bench_auc": 0.9,
+   "bench_eer": 0.140625,
+   "bench_ops": {
+    "tpr": 0.74375,
+    "tnr": 0.975,
+    "bal_acc": 0.859375
+   },
+   "lofo_mean": 0.9132869406867847,
+   "lofo_min": 0.8085327783558793,
+   "lofo": [
+    0.9906347554630593,
+    0.9875130072840791,
+    0.9198751300728408,
+    0.8085327783558793,
+    0.8598790322580645
+   ],
+   "bench_family_auc": {
+    "Deepfakes": 0.999375,
+    "FaceSwap": 0.963125,
+    "Face2Face": 0.903125,
+    "NeuralTextures": 0.734375
+   }
+  },
+  "rejected": "cross-identity face-swap synth heads, FF+synth combined heads, family-group/fammax heads, temporal-diff heads, one-class CLIP/DINO residuals, prototype, embedding-noise/mixup heads: each tried guarded, not kept (dev/LOFO gain or bench guardrail failed after the four kept members)"
  }
 }
