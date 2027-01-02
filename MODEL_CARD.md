@@ -172,6 +172,24 @@ balanced accuracy 0.872 -> 0.900, dev NeuralTextures
 0.914 -> 0.911. Evidence: `clip_diff_member.evidence` in
 `checkpoints/mouth_temporal.json`.
 
+Update 2027-01-02 (no Celeb-DF training/tuning; optional models kept
+at full size): the full shipped 12-frame protocol re-run of the
+mouth-temporal ensemble on the untouched 200-video FF++ benchmark
+measured AUC **0.9283**, EER 0.175, TPR@0.5 0.756, TNR@0.5 0.875,
+balanced accuracy 0.816, NeuralTextures **0.8819** (Deepfakes
+0.9831, FaceSwap 0.9394, Face2Face 0.9087) — above the previous
+0.916 shipped figure, below the 0.9528 4-frame reconstruction
+figure; the protocols are not directly comparable. 10/200 videos
+took the tight-chip simulation route and did not reach the ensemble.
+A dev+LOFO-selected reweighting then raised the 4-frame
+reconstruction benchmark to AUC **0.9578**, TPR@0.5 **0.787**,
+TNR@0.5 0.975, NeuralTextures **0.9187**, no family regression;
+its shipped 12-frame re-run is pending. AV channel v2 flat-curve
+gate loosened (dev-selected): own synthetic AV testset test split
+inconclusive 28.6% -> **15.5%**, decided AUC 0.919 -> 0.924, real
+false-flag unchanged at 25% of decided reals (synthetic test, not
+an external benchmark).
+
 
 
 Strengthening pass 2027-01-01 (evidence `benchmarks/strengthening_2027_01_01.json`; version stays 1.1.0; no Celeb-DF training/tuning): audio extra-front-end one-class member (eval AUC 0.9793, EER 0.0624, above), AV derivative-matched channel v2 (constructed AUC 0.974-0.982, labelled constructed), still-face threshold 0.4811 -> 0.39, inconclusive-band lower edge 0.35 -> 0.25 (above). Video ensemble under the like-for-like 4-frame cached-embedding reconstruction protocol: untouched FF++ benchmark AUC 0.9000, EER 0.141, TPR@0.5 0.744, TNR@0.5 0.975, balanced acc 0.859, NeuralTextures 0.734 weakest (absolute numbers differ from the shipped 12-frame protocol; do not compare directly with the 0.916 figure). Tested and rejected the same day under a no-regression guardrail: 4-frame mean/median/trim embedding aggregation and flip TTA (AUC/EER/NeuralTextures up, operating-point balanced acc down 0.016-0.031), per-frame aggregation, temporal-spread/diff members, OOF stacking, Platt/isotonic refits, and additional video backbone/head candidates (all regressed the untouched benchmark). No video-model change was integrated from those passes.

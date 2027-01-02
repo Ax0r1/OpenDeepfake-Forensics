@@ -37,7 +37,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .av_sync_channel import (METHOD_DSP, MIN_BEST_CORR,
+from .av_sync_channel import (METHOD_DSP,
                               MIN_VOICED_DURATION_S, MIN_VOICED_FRACTION,
                               _evidence_dict, audio_envelope,
                               fit_calibration, lag_correlation_curve,
@@ -113,7 +113,8 @@ def analyze_series_v2(audio, sample_rate, motion, fps, max_lag_s=0.6,
     lags, curve = lag_correlation_curve(env_d, _smooth(mot),
                                         int(round(max_lag_s * fps)))
     return score_from_curve(lags, curve, fps, method=METHOD_DSP,
-                            min_best=MIN_BEST_CORR, calibration=calibration,
+                            min_best=0.16, min_prominence=0.12,
+                            calibration=calibration,
                             extra=extra, limitations=limits) | {
         "method": METHOD_DSP_V2}
 

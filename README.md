@@ -162,6 +162,24 @@ earlier reconstruction measurement (AUC 0.9047, NeuralTextures
 this file. A full shipped 12-frame protocol re-run of the latest
 ensemble is still pending, so 0.9528 and 0.916 must not be read
 as same-protocol numbers.
+
+Update 2027-01-02 (no Celeb-DF training/tuning; optional models kept
+at full size): the full shipped 12-frame protocol re-run of the
+mouth-temporal ensemble on the untouched 200-video FF++ benchmark
+measured AUC **0.9283**, EER 0.175, TPR@0.5 0.756, TNR@0.5 0.875,
+balanced accuracy 0.816, NeuralTextures **0.8819** (Deepfakes
+0.9831, FaceSwap 0.9394, Face2Face 0.9087) — above the previous
+0.916 shipped figure, below the 0.9528 4-frame reconstruction
+figure; the protocols are not directly comparable. 10/200 videos
+took the tight-chip simulation route and did not reach the ensemble.
+A dev+LOFO-selected reweighting then raised the 4-frame
+reconstruction benchmark to AUC **0.9578**, TPR@0.5 **0.787**,
+TNR@0.5 0.975, NeuralTextures **0.9187**, no family regression;
+its shipped 12-frame re-run is pending. AV channel v2 flat-curve
+gate loosened (dev-selected): own synthetic AV testset test split
+inconclusive 28.6% -> **15.5%**, decided AUC 0.919 -> 0.924, real
+false-flag unchanged at 25% of decided reals (synthetic test, not
+an external benchmark).
 Celeb-DF effect of both changes is a prediction, not a measured
 result, until the sealed re-run. Attribution: `docs/competition/COMMUNITYFORENSICS_NOTICE.md`,
 `docs/competition/DINOV2_NOTICE.md`, `docs/competition/UNIVFD_NOTICE.md`.

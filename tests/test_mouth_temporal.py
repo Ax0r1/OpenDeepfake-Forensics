@@ -51,7 +51,7 @@ class TestMouthTemporal(unittest.TestCase):
         self.assertEqual(len(cfg["feat_sd"]), 2916)
         weights = {m["name"]: m["weight"] for m in cfg["members"]}
         self.assertAlmostEqual(weights["mouthHcClip"], 0.30)
-        self.assertAlmostEqual(weights["mouthHc"], 0.10)
+        self.assertAlmostEqual(weights["mouthHc"], 0.20)
         rng = np.random.default_rng(1)
         hc = rng.normal(0, 1, 2148)
         emb = rng.normal(0, 1, 768)
