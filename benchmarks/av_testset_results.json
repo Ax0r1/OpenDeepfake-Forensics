@@ -1,0 +1,354 @@
+{
+  "dataset": "OpenDeepfake-Forensics own AV test set v1 (2027-01-02)",
+  "kind": "OWN SYNTHETIC TEST SET -- not an external benchmark, not real-speech deepfake accuracy",
+  "identities": 12,
+  "identity_split": "6 dev / 6 test, disjoint",
+  "clips": 168,
+  "fps": 25.0,
+  "duration_s": 4.0,
+  "seed": 20270102,
+  "source_faces": "bundled FRLL sample (CC-BY-4.0), see samples/face_sample/ATTRIBUTION.md",
+  "channel_frozen": "shipped calibration, nothing tuned on this set",
+  "silence_guard": "0.8s leading silence on ~half of BOTH classes; channel silence-trims both streams identically",
+  "channel_v2": {
+    "all": {
+      "n": 168,
+      "n_decided": 124,
+      "inconclusive_rate": 0.2619,
+      "auc_decided_all_families": 0.8992,
+      "auc_decided_sync_families": 0.8982,
+      "eer_sync_families": 0.1567,
+      "auc_inconclusive_as_half": 0.8545,
+      "per_family": {
+        "both_fake": {
+          "n": 24,
+          "detection_rate@0.5": 1.0,
+          "inconclusive_rate": 0.375,
+          "mean_score": 0.9693
+        },
+        "cross_identity_dub": {
+          "n": 24,
+          "detection_rate@0.5": 0.7333,
+          "inconclusive_rate": 0.375,
+          "mean_score": 0.7376
+        },
+        "fake_audio_real_video": {
+          "n": 24,
+          "detection_rate@0.5": 0.8333,
+          "inconclusive_rate": 0.25,
+          "mean_score": 0.815
+        },
+        "lip_sync_shift": {
+          "n": 24,
+          "detection_rate@0.5": 0.9545,
+          "inconclusive_rate": 0.0833,
+          "mean_score": 0.933
+        },
+        "real": {
+          "n": 24,
+          "detection_rate@0.5": 0.2105,
+          "inconclusive_rate": 0.2083,
+          "mean_score": 0.2934
+        },
+        "real_audio_fake_mouth": {
+          "n": 24,
+          "detection_rate@0.5": 0.9,
+          "inconclusive_rate": 0.1667,
+          "mean_score": 0.9096
+        },
+        "voice_conversion_like": {
+          "n": 24,
+          "detection_rate@0.5": 0.8667,
+          "inconclusive_rate": 0.375,
+          "mean_score": 0.8674
+        }
+      },
+      "shift_offset_mae_s": 0.1227,
+      "auc_leading_silence_subset": 0.8707
+    },
+    "dev": {
+      "n": 84,
+      "n_decided": 64,
+      "inconclusive_rate": 0.2381,
+      "auc_decided_all_families": 0.8902,
+      "auc_decided_sync_families": 0.8909,
+      "eer_sync_families": 0.1798,
+      "auc_inconclusive_as_half": 0.8688,
+      "per_family": {
+        "both_fake": {
+          "n": 12,
+          "detection_rate@0.5": 1.0,
+          "inconclusive_rate": 0.5,
+          "mean_score": 0.9503
+        },
+        "cross_identity_dub": {
+          "n": 12,
+          "detection_rate@0.5": 0.7143,
+          "inconclusive_rate": 0.4167,
+          "mean_score": 0.6775
+        },
+        "fake_audio_real_video": {
+          "n": 12,
+          "detection_rate@0.5": 0.9091,
+          "inconclusive_rate": 0.0833,
+          "mean_score": 0.8859
+        },
+        "lip_sync_shift": {
+          "n": 12,
+          "detection_rate@0.5": 1.0,
+          "inconclusive_rate": 0.0833,
+          "mean_score": 0.9538
+        },
+        "real": {
+          "n": 12,
+          "detection_rate@0.5": 0.1818,
+          "inconclusive_rate": 0.0833,
+          "mean_score": 0.2878
+        },
+        "real_audio_fake_mouth": {
+          "n": 12,
+          "detection_rate@0.5": 1.0,
+          "inconclusive_rate": 0.1667,
+          "mean_score": 0.986
+        },
+        "voice_conversion_like": {
+          "n": 12,
+          "detection_rate@0.5": 0.875,
+          "inconclusive_rate": 0.3333,
+          "mean_score": 0.8705
+        }
+      },
+      "shift_offset_mae_s": 0.1734,
+      "auc_leading_silence_subset": 0.88
+    },
+    "test": {
+      "n": 84,
+      "n_decided": 60,
+      "inconclusive_rate": 0.2857,
+      "auc_decided_all_families": 0.9207,
+      "auc_decided_sync_families": 0.9194,
+      "eer_sync_families": 0.1514,
+      "auc_inconclusive_as_half": 0.8375,
+      "per_family": {
+        "both_fake": {
+          "n": 12,
+          "detection_rate@0.5": 1.0,
+          "inconclusive_rate": 0.25,
+          "mean_score": 0.982
+        },
+        "cross_identity_dub": {
+          "n": 12,
+          "detection_rate@0.5": 0.75,
+          "inconclusive_rate": 0.3333,
+          "mean_score": 0.7902
+        },
+        "fake_audio_real_video": {
+          "n": 12,
+          "detection_rate@0.5": 0.7143,
+          "inconclusive_rate": 0.4167,
+          "mean_score": 0.7035
+        },
+        "lip_sync_shift": {
+          "n": 12,
+          "detection_rate@0.5": 0.9091,
+          "inconclusive_rate": 0.0833,
+          "mean_score": 0.9122
+        },
+        "real": {
+          "n": 12,
+          "detection_rate@0.5": 0.25,
+          "inconclusive_rate": 0.3333,
+          "mean_score": 0.301
+        },
+        "real_audio_fake_mouth": {
+          "n": 12,
+          "detection_rate@0.5": 0.8,
+          "inconclusive_rate": 0.1667,
+          "mean_score": 0.8332
+        },
+        "voice_conversion_like": {
+          "n": 12,
+          "detection_rate@0.5": 0.8571,
+          "inconclusive_rate": 0.4167,
+          "mean_score": 0.8638
+        }
+      },
+      "shift_offset_mae_s": 0.0721,
+      "auc_leading_silence_subset": 0.875
+    }
+  },
+  "channel_v1": {
+    "all": {
+      "n": 168,
+      "n_decided": 144,
+      "inconclusive_rate": 0.1429,
+      "auc_decided_all_families": 0.7757,
+      "auc_decided_sync_families": 0.7809,
+      "eer_sync_families": 0.2253,
+      "auc_inconclusive_as_half": 0.7575,
+      "per_family": {
+        "both_fake": {
+          "n": 24,
+          "detection_rate@0.5": 1.0,
+          "inconclusive_rate": 0.2083,
+          "mean_score": 0.9603
+        },
+        "cross_identity_dub": {
+          "n": 24,
+          "detection_rate@0.5": 0.65,
+          "inconclusive_rate": 0.1667,
+          "mean_score": 0.6756
+        },
+        "fake_audio_real_video": {
+          "n": 24,
+          "detection_rate@0.5": 0.8095,
+          "inconclusive_rate": 0.125,
+          "mean_score": 0.7672
+        },
+        "lip_sync_shift": {
+          "n": 24,
+          "detection_rate@0.5": 0.9524,
+          "inconclusive_rate": 0.125,
+          "mean_score": 0.8828
+        },
+        "real": {
+          "n": 24,
+          "detection_rate@0.5": 0.4091,
+          "inconclusive_rate": 0.0833,
+          "mean_score": 0.4628
+        },
+        "real_audio_fake_mouth": {
+          "n": 24,
+          "detection_rate@0.5": 0.8182,
+          "inconclusive_rate": 0.0833,
+          "mean_score": 0.815
+        },
+        "voice_conversion_like": {
+          "n": 24,
+          "detection_rate@0.5": 0.7895,
+          "inconclusive_rate": 0.2083,
+          "mean_score": 0.7853
+        }
+      },
+      "shift_offset_mae_s": 0.1853,
+      "auc_leading_silence_subset": 0.7392
+    },
+    "dev": {
+      "n": 84,
+      "n_decided": 73,
+      "inconclusive_rate": 0.131,
+      "auc_decided_all_families": 0.6988,
+      "auc_decided_sync_families": 0.7043,
+      "eer_sync_families": 0.3301,
+      "auc_inconclusive_as_half": 0.6771,
+      "per_family": {
+        "both_fake": {
+          "n": 12,
+          "detection_rate@0.5": 1.0,
+          "inconclusive_rate": 0.1667,
+          "mean_score": 0.9702
+        },
+        "cross_identity_dub": {
+          "n": 12,
+          "detection_rate@0.5": 0.5455,
+          "inconclusive_rate": 0.0833,
+          "mean_score": 0.5815
+        },
+        "fake_audio_real_video": {
+          "n": 12,
+          "detection_rate@0.5": 0.8182,
+          "inconclusive_rate": 0.0833,
+          "mean_score": 0.7804
+        },
+        "lip_sync_shift": {
+          "n": 12,
+          "detection_rate@0.5": 0.9,
+          "inconclusive_rate": 0.1667,
+          "mean_score": 0.8023
+        },
+        "real": {
+          "n": 12,
+          "detection_rate@0.5": 0.5,
+          "inconclusive_rate": 0.0,
+          "mean_score": 0.5581
+        },
+        "real_audio_fake_mouth": {
+          "n": 12,
+          "detection_rate@0.5": 1.0,
+          "inconclusive_rate": 0.1667,
+          "mean_score": 0.9599
+        },
+        "voice_conversion_like": {
+          "n": 12,
+          "detection_rate@0.5": 0.7778,
+          "inconclusive_rate": 0.25,
+          "mean_score": 0.7829
+        }
+      },
+      "shift_offset_mae_s": 0.2753,
+      "auc_leading_silence_subset": 0.718
+    },
+    "test": {
+      "n": 84,
+      "n_decided": 71,
+      "inconclusive_rate": 0.1548,
+      "auc_decided_all_families": 0.8689,
+      "auc_decided_sync_families": 0.8745,
+      "eer_sync_families": 0.1784,
+      "auc_inconclusive_as_half": 0.8389,
+      "per_family": {
+        "both_fake": {
+          "n": 12,
+          "detection_rate@0.5": 1.0,
+          "inconclusive_rate": 0.25,
+          "mean_score": 0.9493
+        },
+        "cross_identity_dub": {
+          "n": 12,
+          "detection_rate@0.5": 0.7778,
+          "inconclusive_rate": 0.25,
+          "mean_score": 0.7906
+        },
+        "fake_audio_real_video": {
+          "n": 12,
+          "detection_rate@0.5": 0.8,
+          "inconclusive_rate": 0.1667,
+          "mean_score": 0.7528
+        },
+        "lip_sync_shift": {
+          "n": 12,
+          "detection_rate@0.5": 1.0,
+          "inconclusive_rate": 0.0833,
+          "mean_score": 0.9561
+        },
+        "real": {
+          "n": 12,
+          "detection_rate@0.5": 0.3,
+          "inconclusive_rate": 0.1667,
+          "mean_score": 0.3486
+        },
+        "real_audio_fake_mouth": {
+          "n": 12,
+          "detection_rate@0.5": 0.6667,
+          "inconclusive_rate": 0.0,
+          "mean_score": 0.6942
+        },
+        "voice_conversion_like": {
+          "n": 12,
+          "detection_rate@0.5": 0.8,
+          "inconclusive_rate": 0.1667,
+          "mean_score": 0.7875
+        }
+      },
+      "shift_offset_mae_s": 0.1034,
+      "auc_leading_silence_subset": 0.8077
+    }
+  },
+  "sample_clips": [
+    "/home/hatch/workspace/your_files/av-testset-samples/av_testset_fake_audio_real_video.mp4",
+    "/home/hatch/workspace/your_files/av-testset-samples/av_testset_lip_sync_shift.mp4",
+    "/home/hatch/workspace/your_files/av-testset-samples/av_testset_real.mp4",
+    "/home/hatch/workspace/your_files/av-testset-samples/av_testset_real_audio_fake_mouth.mp4",
+    "/home/hatch/workspace/your_files/av-testset-samples/av_testset_voice_conversion_like.mp4"
+  ]
+}
