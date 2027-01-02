@@ -240,18 +240,25 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
                     # blend on tight chips collapses simulation AUC.
                     mean_bw = (sum(head_bw_fracs) / len(head_bw_fracs)
                                if head_bw_fracs else 0.0)
+                    # Always compute the blend core z: the optional
+                    # ensemble consumes it for every video, tight
+                    # chips included (the cached-embedding
+                    # reconstruction scored tight-chip identities
+                    # through the ensemble). The simulation member
+                    # alone remains the core-only tight-chip route
+                    # when no ensemble member is installed.
+                    head_score, core_z = predict_head(head_ck, vec)
                     if mean_bw >= 0.28 and head_ck.get("ensemble"):
-                        head_score, _z = predict_head(
+                        sim_score, _z = predict_head(
                             head_ck["ensemble"][1]["head"], vec)
+                        head_score = sim_score
                         head_route = "SIM_TIGHT_CHIP"
-                    else:
-                        head_score, _z = predict_head(head_ck, vec)
-                        core_z = _z
             # Optional members (operator-installed weights +
             # onnxruntime): dev-calibrated fusion only when present;
             # absent members leave the core score exactly unchanged.
-            # Tight-chip route is not fused (fusions were calibrated
-            # on scene faces). DINOv2-Large (Apache-2.0, our ridge
+            # Tight chips reach the ensemble (core z from the blend);
+            # only the DINOv2/CF fallback fusions, calibrated on
+            # scene faces, are skipped for them. DINOv2-Large (Apache-2.0, our ridge
             # head) takes precedence when installed -- its fusion was
             # calibrated core+DINOv2, not core+CF+DINOv2 -- otherwise
             # the CommunityForensics member (MIT) is used.
@@ -261,7 +268,7 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
             dino_fused = None
             ensemble_fused = None
             mouth_applied = False
-            if head_score is not None and head_route != "SIM_TIGHT_CHIP":
+            if head_score is not None:
                 crops = [f["crop256"] for f in head_frames
                          if f.get("crop256") is not None]
                 # Dev protocol: 2 crops at seconds 0 and 6 of the
@@ -309,8 +316,12 @@ def analyze_video(path, fps=1.0, max_frames=120) -> ModuleResult:
                         cf_fused = None
             if ensemble_fused is not None:
                 head_score = ensemble_fused
-                head_route = ("FFPP_BLEND+ENSEMBLE+MOUTH_TEMPORAL"
-                              if mouth_applied else "FFPP_BLEND+ENSEMBLE")
+                base_route = ("SIM_TIGHT_CHIP" if head_route == "SIM_TIGHT_CHIP"
+                              else "FFPP_BLEND")
+                head_route = (base_route + "+ENSEMBLE+MOUTH_TEMPORAL"
+                              if mouth_applied else base_route + "+ENSEMBLE")
+            elif head_route == "SIM_TIGHT_CHIP":
+                pass  # core-only / no-ensemble tight chip: simulation member
             elif dino_fused is not None:
                 head_score = dino_fused
                 head_route = "FFPP_BLEND+DINOV2"

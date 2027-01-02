@@ -183,8 +183,18 @@ figure; the protocols are not directly comparable. 10/200 videos
 took the tight-chip simulation route and did not reach the ensemble.
 A dev+LOFO-selected reweighting then raised the 4-frame
 reconstruction benchmark to AUC **0.9578**, TPR@0.5 **0.787**,
-TNR@0.5 0.975, NeuralTextures **0.9187**, no family regression;
-its shipped 12-frame re-run is pending. AV channel v2 flat-curve
+TNR@0.5 0.975, NeuralTextures **0.9187**, no family regression.
+Tight-chip routing fix (2027-01-02): tight face chips now reach
+the ensemble/mouth members when installed (simulation member
+alone remains the core-only tight-chip route); shipped 12-frame
+re-run with the new weights on the untouched 200-video benchmark
+(200/200 ensemble+mouth applied): AUC **0.9380**, EER 0.153,
+TPR@0.5 **0.806**, TNR@0.5 **0.925**, balanced accuracy 0.866,
+NeuralTextures **0.8919** (Deepfakes 0.9925, FaceSwap 0.9544,
+Face2Face 0.9131) — every family above the previous shipped run,
+but NeuralTextures in the shipped protocol is still below 0.90
+(reconstruction protocol: 0.9187; protocols not directly
+comparable). AV channel v2 flat-curve
 gate loosened (dev-selected): own synthetic AV testset test split
 inconclusive 28.6% -> **15.5%**, decided AUC 0.919 -> 0.924, real
 false-flag unchanged at 25% of decided reals (synthetic test, not
