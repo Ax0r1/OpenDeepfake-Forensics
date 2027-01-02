@@ -98,10 +98,13 @@ def load_mouth_config():
                           "members"):
                     cfg[k]
                 if not cfg.get("tight_members"):
-                    tight_path = c.with_name("mouth_tight.json")
-                    if tight_path.is_file():
+                    tight_members = []
+                    for tight_path in sorted(
+                            c.parent.glob("mouth_tight*.json"), reverse=True):
                         tight = json.loads(tight_path.read_text())
-                        cfg["tight_members"] = tight["tight_members"]
+                        tight_members.extend(tight["tight_members"])
+                    if tight_members:
+                        cfg["tight_members"] = tight_members
                 return cfg
             except Exception:
                 return None
