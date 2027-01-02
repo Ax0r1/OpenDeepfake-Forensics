@@ -7,14 +7,14 @@
 <p align="center">
   <strong>Open-source multimodal deepfake detection &amp; digital media forensics</strong><br>
   Image · Video · Audio · Audio-Visual Consistency · Provenance · Explainable Evidence<br>
-  Light core out of the box — full power with optional side downloads (video AUC 0.655 → 0.916, see below)
+  Light core out of the box — full power with optional side downloads (video AUC 0.655 core → 0.916 shipped 12-frame protocol → 0.9528 latest 4-frame reconstruction protocol, NeuralTextures 0.907; protocols labelled below)
 </p>
 
 <p align="center">
   <a href="https://github.com/Ax0r1/OpenDeepfake-Forensics/actions"><img alt="CI" src="https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white"></a>
   <img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-blue">
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white">
-  <img alt="Tests 165" src="https://img.shields.io/badge/tests-165%20passing-brightgreen">
+  <img alt="Tests 171" src="https://img.shields.io/badge/tests-171%20passing-brightgreen">
   <img alt="Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-green">
   <img alt="Local first" src="https://img.shields.io/badge/processing-local--first-purple">
 </p>
@@ -89,13 +89,14 @@ Each one raises the measured score on the untouched 200-video
 FaceForensics++ c23 benchmark (identity-disjoint; benchmark used for
 measurement only, never training or tuning):
 
-| Configuration | Download | Licence | Benchmark video AUC |
+| Configuration | Download | Licence | Benchmark video AUC (protocol labelled) |
 |---|---|---|---|
-| Core only (as shipped) | — | — | 0.655 |
-| Core + CommunityForensics | ~87 MB | MIT | 0.703 |
-| Core + DINOv2-Large | ~312 MB | Apache-2.0 | 0.773 |
-| Full ensemble: core + boundary/frequency head + CLIP ViT-L/14 + DINOv2-Large + CommunityForensics | ~705 MB total | MIT / Apache-2.0 | 0.907 |
-| Full ensemble + UnivFD head (ships in `checkpoints/video_ensemble.json`, no extra download) | — | MIT | **0.916** (real-video false-flag 2/40 after dev-only recalibration, see below) |
+| Core only (as shipped) | — | — | 0.655 (shipped 12-frame protocol) |
+| Core + CommunityForensics | ~87 MB | MIT | 0.703 (shipped 12-frame protocol) |
+| Core + DINOv2-Large | ~312 MB | Apache-2.0 | 0.773 (shipped 12-frame protocol) |
+| Full ensemble: core + boundary/frequency head + CLIP ViT-L/14 + DINOv2-Large + CommunityForensics | ~705 MB total | MIT / Apache-2.0 | 0.907 (shipped 12-frame protocol) |
+| Full ensemble + UnivFD head (ships in `checkpoints/video_ensemble.json`, no extra download) | — | MIT | **0.916** (shipped 12-frame protocol; real-video false-flag 2/40 after dev-only recalibration, see below) |
+| Latest: full ensemble + mouth-temporal members (checkpoint ships in repo; needs CLIP side download) | — | MIT / Apache-2.0 | **0.9528** (like-for-like 4-frame cached-embedding reconstruction protocol — not directly comparable with the 12-frame rows above; NeuralTextures **0.907**, balanced accuracy 0.859, no family regression; full shipped-protocol re-run pending) |
 
 Download all three side models with one command:
 
@@ -117,8 +118,10 @@ Direct official download links (verified live 2026-12-31):
   https://github.com/WisconsinAIVision/UniversalFakeDetect/blob/main/pretrained_weights/fc_weights.pth
 
 Without the side downloads nothing breaks: the core score is exactly
-the shipped-core score above. The 0.916 figure needs the downloads
-and is FaceForensics++ c23 subset evidence only.
+the shipped-core score above. The 0.916 figure (shipped 12-frame
+protocol) and the 0.9528 figure (4-frame reconstruction protocol)
+both need the downloads and are FaceForensics++ c23 subset evidence
+only; the two protocols are not directly comparable.
 
 **Sealed Celeb-DF check (2026-12-31, 60-video subset, 30 real /
 30 fake, full ensemble, coverage 100%): AUC 0.898, EER 0.233, but
@@ -148,14 +151,17 @@ per-frame aggregation, temporal-spread members, Platt refits) raised
 AUC but lowered operating-point balanced accuracy and were **not**
 integrated. Latest full-ensemble video measurement under the
 like-for-like 4-frame cached-embedding reconstruction protocol
-(absolute numbers differ from the shipped 12-frame protocol above):
-untouched FF++ benchmark AUC **0.9047**, TPR@0.5 0.750,
-TNR@0.5 0.925, balanced accuracy 0.838, NeuralTextures 0.759
-(weakest); dev AUC 0.930, project-style LOFO mean/worst
-0.922/0.823 (after the NeuralTextures reweight and the
-inner-texture member below; before the reweight:
-benchmark AUC 0.9000, EER 0.141, TNR 0.975, balanced accuracy
-0.859, NeuralTextures 0.734, dev AUC 0.919).
+(absolute numbers differ from the shipped 12-frame protocol above,
+whose latest figure is 0.916): untouched FF++ benchmark AUC
+**0.9528**, balanced accuracy 0.859, TPR@0.5 0.744,
+TNR@0.5 0.975, NeuralTextures **0.907** (crossing 0.90; Deepfakes
+0.998, FaceSwap 0.965, Face2Face 0.941, no family regression);
+dev AUC 0.9524, dev balanced accuracy 0.900. This supersedes the
+earlier reconstruction measurement (AUC 0.9047, NeuralTextures
+0.759) after the mouth-temporal members described at the end of
+this file. A full shipped 12-frame protocol re-run of the latest
+ensemble is still pending, so 0.9528 and 0.916 must not be read
+as same-protocol numbers.
 Celeb-DF effect of both changes is a prediction, not a measured
 result, until the sealed re-run. Attribution: `docs/competition/COMMUNITYFORENSICS_NOTICE.md`,
 `docs/competition/DINOV2_NOTICE.md`, `docs/competition/UNIVFD_NOTICE.md`.
