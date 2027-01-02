@@ -202,4 +202,25 @@ an external benchmark).
 
 
 
+All-fake mouth ridge member (2027-01-02): a linear ridge
+(``mouthRidgeAll``, weight 0.20, ``checkpoints/mouth_ridge.json``)
+over the same 2,148-d handcrafted mouth-temporal + 768-d mean CLIP
+mouth vector as ``mouthHcClip``, trained on FF++ train+train2
+(all fake families, binary targets), standardised/clipped/block-
+scaled as recorded in the checkpoint, centred on dev192
+ensemble-applied rows; dev-selected under a pre-registered
+no-regression guardrail, Platt and NOT_APPLIED paths unchanged,
+no Celeb-DF training/tuning. Shipped 12-frame protocol re-measured
+with the integrated member: dev192 headline AUC 0.9346 -> **0.9363**,
+TPR@0.5 135/160 -> 137/160, TNR@0.5 28/32 flat, balanced accuracy
+0.8594 -> 0.8656, NeuralTextures 0.8916 -> 0.8926; untouched
+200-video benchmark AUC 0.9417 -> **0.9463**, TPR@0.5 **130/160
+flat (0.8125)**, TNR@0.5 37/40 -> **38/40 (0.950)**, balanced
+accuracy 0.8688 -> **0.8812**, NeuralTextures **0.9006 -> 0.9094**
+(Deepfakes 0.9931 -> 0.9900, FaceSwap 0.9556 -> 0.9587, Face2Face
+0.9175 -> 0.9269; family TP Deepfakes 38/40, FaceSwap 33/40,
+Face2Face 31 -> 32/40, NeuralTextures 28 -> 27/40). This is
+headroom at flat benchmark TPR, not a TPR-0.90 result. Celeb-DF
+effect is unmeasured until the sealed re-run.
+
 Strengthening pass 2027-01-01 (evidence `benchmarks/strengthening_2027_01_01.json`; version stays 1.1.0; no Celeb-DF training/tuning): audio extra-front-end one-class member (eval AUC 0.9793, EER 0.0624, above), AV derivative-matched channel v2 (constructed AUC 0.974-0.982, labelled constructed), still-face threshold 0.4811 -> 0.39, inconclusive-band lower edge 0.35 -> 0.25 (above). Video ensemble under the like-for-like 4-frame cached-embedding reconstruction protocol: untouched FF++ benchmark AUC 0.9000, EER 0.141, TPR@0.5 0.744, TNR@0.5 0.975, balanced acc 0.859, NeuralTextures 0.734 weakest (absolute numbers differ from the shipped 12-frame protocol; do not compare directly with the 0.916 figure). Tested and rejected the same day under a no-regression guardrail: 4-frame mean/median/trim embedding aggregation and flip TTA (AUC/EER/NeuralTextures up, operating-point balanced acc down 0.016-0.031), per-frame aggregation, temporal-spread/diff members, OOF stacking, Platt/isotonic refits, and additional video backbone/head candidates (all regressed the untouched benchmark). No video-model change was integrated from those passes.

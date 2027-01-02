@@ -28,6 +28,20 @@ training/tuning):
   12-frame re-run: AUC 0.9380 -> 0.9417, NeuralTextures 0.8919 ->
   0.9006, no family regression; 339_392 itself still scores
   near zero (0.0002).
+- ``mouthRidgeAll`` (weight 0.20, ``checkpoints/mouth_ridge.json``):
+  all-fake linear ridge (lambda=1000) over the same
+  ``mouthHcClip`` vector (2,148-d handcrafted + 768-d mean CLIP
+  mouth embedding), standardised with the shipped feat_mu/feat_sd,
+  clipped at +-8, handcrafted block scaled by sqrt(1000/2148) and
+  CLIP block by sqrt(1000/768); centre 0.749675 / sd 0.257945 from
+  dev192 ensemble-applied rows. Added 2027-01-02 under a
+  pre-registered no-regression guardrail (dev selection, untouched
+  benchmark measurement only, Platt and NOT_APPLIED unchanged, no
+  Celeb-DF training/tuning): shipped-protocol bench200 AUC
+  0.9417 -> 0.9463, TPR flat 130/160, TNR 37/40 -> 38/40,
+  balanced 0.8688 -> 0.8812, NeuralTextures AUC 0.9006 -> 0.9094
+  (NeuralTextures TP 28 -> 27). Headroom at flat bench TPR, not a
+  TPR-0.90 result.
 - ``mouthClipMeanDiff`` (weight 0.20): CLIP mouth embedding mean
   plus first-minus-last difference (768+768-d), RBF kernel ridge
   gamma=1/6000 on the same 768-support subset; hyperparameters and
@@ -105,6 +119,12 @@ def load_mouth_config():
                         tight_members.extend(tight["tight_members"])
                     if tight_members:
                         cfg["tight_members"] = tight_members
+                if not cfg.get("ridge_member"):
+                    ridge_path = c.parent / "mouth_ridge.json"
+                    if ridge_path.is_file():
+                        ridge = json.loads(ridge_path.read_text())
+                        if ridge.get("ridge_member"):
+                            cfg["ridge_member"] = ridge["ridge_member"]
                 return cfg
             except Exception:
                 return None
@@ -164,6 +184,21 @@ def mouth_scores(cfg, hc_feat, clip_mouth_emb, clip_mouth_pair=None,
         kern = np.exp(-float(cfg["gamma"]) * d2)
         out[member["name"]] = float(
             kern @ np.asarray(member["coef"], float) + member["bias"])
+    ridge = cfg.get("ridge_member")
+    if ridge is not None and clip_mouth_emb is not None:
+        vec = np.concatenate([np.asarray(hc_feat, float),
+                              np.asarray(clip_mouth_emb, float)])
+        dims = int(ridge["dims"])
+        hc_dims = int(ridge.get("hc_dims", 2148))
+        if len(vec) == dims and len(mu) >= dims:
+            x = np.clip((vec - mu[:dims]) / sd[:dims],
+                        -float(ridge.get("clip_value", 8.0)),
+                        float(ridge.get("clip_value", 8.0)))
+            x[:hc_dims] *= float(ridge["hc_block_scale"])
+            x[hc_dims:] *= float(ridge["clip_block_scale"])
+            coef = np.asarray(ridge["coef"], float)
+            if len(coef) == dims:
+                out[ridge["name"]] = float(x @ coef + ridge["bias"])
     extra = cfg.get("clip_diff_member")
     if extra is not None and clip_mouth_pair is not None:
         pair = np.asarray(clip_mouth_pair, float)
@@ -214,6 +249,8 @@ def mouth_contribution(cfg, hc_feat, clip_mouth_emb, clip_mouth_pair=None,
     scores = mouth_scores(cfg, hc_feat, clip_mouth_emb, clip_mouth_pair,
                           tight_feat=tight_feat)
     members = list(cfg["members"])
+    if cfg.get("ridge_member") is not None:
+        members.append(cfg["ridge_member"])
     if cfg.get("clip_diff_member") is not None:
         members.append(cfg["clip_diff_member"])
     tight_members = cfg.get("tight_members") or (

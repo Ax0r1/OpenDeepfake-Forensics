@@ -7,14 +7,14 @@
 <p align="center">
   <strong>Open-source multimodal deepfake detection &amp; digital media forensics</strong><br>
   Image · Video · Audio · Audio-Visual Consistency · Provenance · Explainable Evidence<br>
-  Light core out of the box — full power with optional side downloads (video AUC 0.655 core → 0.9417 shipped 12-frame protocol (NeuralTextures 0.9006) → 0.9528 latest 4-frame reconstruction protocol, NeuralTextures 0.907; protocols labelled below)
+  Light core out of the box — full power with optional side downloads (video AUC 0.655 core → 0.9463 shipped 12-frame protocol (NeuralTextures 0.9094, TPR@0.5 0.8125, TNR@0.5 0.950) → 0.9528 latest 4-frame reconstruction protocol, NeuralTextures 0.907; protocols labelled below)
 </p>
 
 <p align="center">
   <a href="https://github.com/Ax0r1/OpenDeepfake-Forensics/actions"><img alt="CI" src="https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white"></a>
   <img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-blue">
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white">
-  <img alt="Tests 171" src="https://img.shields.io/badge/tests-171%20passing-brightgreen">
+  <img alt="Tests 175" src="https://img.shields.io/badge/tests-175%20passing-brightgreen">
   <img alt="Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-green">
   <img alt="Local first" src="https://img.shields.io/badge/processing-local--first-purple">
 </p>
@@ -96,7 +96,7 @@ measurement only, never training or tuning):
 | Core + DINOv2-Large | ~312 MB | Apache-2.0 | 0.773 (shipped 12-frame protocol) |
 | Full ensemble: core + boundary/frequency head + CLIP ViT-L/14 + DINOv2-Large + CommunityForensics | ~705 MB total | MIT / Apache-2.0 | 0.907 (shipped 12-frame protocol) |
 | Full ensemble + UnivFD head (ships in `checkpoints/video_ensemble.json`, no extra download) | — | MIT | **0.916** (shipped 12-frame protocol; real-video false-flag 2/40 after dev-only recalibration, see below) |
-| Latest: full ensemble + mouth-temporal members (checkpoint ships in repo; needs CLIP side download) | — | MIT / Apache-2.0 | **0.9528** (like-for-like 4-frame cached-embedding reconstruction protocol — not directly comparable with the 12-frame rows above; NeuralTextures **0.907**, balanced accuracy 0.859, no family regression; full shipped-protocol re-run pending) |
+| Latest: full ensemble + mouth-temporal members incl. all-fake mouth ridge (checkpoints ship in repo; needs CLIP side download) | — | MIT / Apache-2.0 | **0.9463** (shipped 12-frame protocol; NeuralTextures **0.9094**, TPR@0.5 0.8125, TNR@0.5 0.950, balanced accuracy 0.8812) · 0.9528 (like-for-like 4-frame cached-embedding reconstruction protocol, pre-ridge — not directly comparable with the 12-frame rows above; NeuralTextures 0.907, balanced accuracy 0.859) |
 
 Download all three side models with one command:
 
@@ -206,6 +206,26 @@ protocol with no family or operating-point regression versus the
 previous shipped run. Honest limit: the tight NeuralTextures
 video 339_392 itself still scores near zero (0.0002); the gain is
 ranking across the family, not a fix of that single clip.
+All-fake mouth ridge member (2027-01-02): a linear ridge
+(``mouthRidgeAll``, weight 0.20, ``checkpoints/mouth_ridge.json``)
+over the same 2,148-d handcrafted mouth-temporal + 768-d mean CLIP
+mouth vector as ``mouthHcClip``, trained on FF++ train+train2
+(all fake families, binary targets), standardised/clipped/block-
+scaled as recorded in the checkpoint, centred on dev192
+ensemble-applied rows; dev-selected under a pre-registered
+no-regression guardrail, Platt and NOT_APPLIED paths unchanged,
+no Celeb-DF training/tuning. Shipped 12-frame protocol re-measured
+with the integrated member: dev192 headline AUC 0.9346 -> **0.9363**,
+TPR@0.5 135/160 -> 137/160, TNR@0.5 28/32 flat, balanced accuracy
+0.8594 -> 0.8656, NeuralTextures 0.8916 -> 0.8926; untouched
+200-video benchmark AUC 0.9417 -> **0.9463**, TPR@0.5 **130/160
+flat (0.8125)**, TNR@0.5 37/40 -> **38/40 (0.950)**, balanced
+accuracy 0.8688 -> **0.8812**, NeuralTextures **0.9006 -> 0.9094**
+(Deepfakes 0.9931 -> 0.9900, FaceSwap 0.9556 -> 0.9587, Face2Face
+0.9175 -> 0.9269; family TP Deepfakes 38/40, FaceSwap 33/40,
+Face2Face 31 -> 32/40, NeuralTextures 28 -> 27/40). This is
+headroom at flat benchmark TPR, not a TPR-0.90 result. Celeb-DF
+effect is unmeasured until the sealed re-run.
 Celeb-DF effect of both changes is a prediction, not a measured
 result, until the sealed re-run. Attribution: `docs/competition/COMMUNITYFORENSICS_NOTICE.md`,
 `docs/competition/DINOV2_NOTICE.md`, `docs/competition/UNIVFD_NOTICE.md`.

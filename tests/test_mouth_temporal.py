@@ -58,13 +58,19 @@ class TestMouthTemporal(unittest.TestCase):
         pair = np.stack([emb, emb + 0.01])
         scores = mouth_scores(cfg, hc, emb, pair)
         self.assertEqual(set(scores),
-                         {"mouthHcClip", "mouthHc", "mouthClipMeanDiff"})
+                         {"mouthHcClip", "mouthHc", "mouthClipMeanDiff",
+                          "mouthRidgeAll"})
+        ridge = cfg["ridge_member"]
+        self.assertAlmostEqual(ridge["weight"], 0.20)
+        self.assertAlmostEqual(ridge["centre"], 0.749675)
+        self.assertAlmostEqual(ridge["score_sd"], 0.257945)
+        self.assertEqual(len(ridge["coef"]), 2916)
         tight_scores = mouth_scores(cfg, hc, emb, pair,
                                     tight_feat={"mouthTight75": hc,
                                                 "mouthTight55": hc})
         self.assertEqual(set(tight_scores),
                          {"mouthHcClip", "mouthHc", "mouthClipMeanDiff",
-                          "mouthTight75", "mouthTight55"})
+                          "mouthRidgeAll", "mouthTight75", "mouthTight55"})
         weights_t = {m["name"]: m["weight"] for m in cfg["tight_members"]}
         self.assertAlmostEqual(weights_t["mouthTight75"], 0.10)
         self.assertAlmostEqual(weights_t["mouthTight55"], 0.05)
