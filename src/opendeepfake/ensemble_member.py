@@ -295,7 +295,8 @@ def _mouth_contribution(video_path, clip_path):
     """
     try:
         from .mouth_temporal import (extract_mouth_crops, load_mouth_config,
-                                     mouth_contribution, mouth_features)
+                                     mouth_contribution, mouth_features,
+                                     tight_mouth_crops)
         cfg = load_mouth_config()
         if cfg is None or clip_path is None:
             return None
@@ -310,6 +311,21 @@ def _mouth_contribution(video_path, clip_path):
                                 _MEAN, _STD)
         if pair is None or pair.shape != (2, 768):
             return None
-        return mouth_contribution(cfg, hc, pair.mean(0), pair)
+        tight_feat = None
+        tight_members = cfg.get("tight_members") or (
+            [cfg["tight_member"]] if cfg.get("tight_member") else [])
+        if tight_members:
+            tight_feat = {}
+            for tight_cfg in tight_members:
+                tight = tight_mouth_crops(
+                    mouth, float(tight_cfg.get("crop_frac", 0.75)))
+                if tight is not None:
+                    feat = mouth_features(tight, face, geom)
+                    if feat is not None:
+                        tight_feat[tight_cfg["name"]] = feat
+            if len(tight_feat) != len(tight_members):
+                tight_feat = None
+        return mouth_contribution(cfg, hc, pair.mean(0), pair,
+                                  tight_feat=tight_feat)
     except Exception:
         return None

@@ -7,7 +7,7 @@
 <p align="center">
   <strong>Open-source multimodal deepfake detection &amp; digital media forensics</strong><br>
   Image · Video · Audio · Audio-Visual Consistency · Provenance · Explainable Evidence<br>
-  Light core out of the box — full power with optional side downloads (video AUC 0.655 core → 0.916 shipped 12-frame protocol → 0.9528 latest 4-frame reconstruction protocol, NeuralTextures 0.907; protocols labelled below)
+  Light core out of the box — full power with optional side downloads (video AUC 0.655 core → 0.9417 shipped 12-frame protocol (NeuralTextures 0.9006) → 0.9528 latest 4-frame reconstruction protocol, NeuralTextures 0.907; protocols labelled below)
 </p>
 
 <p align="center">
@@ -190,6 +190,22 @@ gate loosened (dev-selected): own synthetic AV testset test split
 inconclusive 28.6% -> **15.5%**, decided AUC 0.919 -> 0.924, real
 false-flag unchanged at 25% of decided reals (synthetic test, not
 an external benchmark).
+Tight mouth-crop members (2027-01-02): two extra kernel members on
+centre crops of the wide mouth crop (``mouthTight75`` weight 0.10,
+``mouthTight55`` weight 0.05; effective sides 0.71/0.52 x face
+width), trained on FF++ train+train2 only, centred by dev
+class-balanced mean; crop/weight choice used dev member evidence
+with a conservative weight and the untouched benchmark only as a
+no-regression guardrail measurement; no Celeb-DF training/tuning.
+Full shipped 12-frame re-run on the untouched 200-video benchmark
+(200/200 ensemble+mouth applied): AUC **0.9417**, EER 0.153,
+TPR@0.5 **0.813**, TNR@0.5 **0.925**, balanced accuracy 0.869,
+NeuralTextures **0.9006** (Deepfakes 0.9931, FaceSwap 0.9556,
+Face2Face 0.9175) — NeuralTextures crosses 0.90 in the shipped
+protocol with no family or operating-point regression versus the
+previous shipped run. Honest limit: the tight NeuralTextures
+video 339_392 itself still scores near zero (0.0002); the gain is
+ranking across the family, not a fix of that single clip.
 Celeb-DF effect of both changes is a prediction, not a measured
 result, until the sealed re-run. Attribution: `docs/competition/COMMUNITYFORENSICS_NOTICE.md`,
 `docs/competition/DINOV2_NOTICE.md`, `docs/competition/UNIVFD_NOTICE.md`.

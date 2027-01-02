@@ -14,6 +14,20 @@ training/tuning):
   CLIP ViT-L/14 embedding of 2 mouth crops (768-d).
 - ``mouthHc`` (weight 0.10): the same 2,148-d handcrafted features
   alone.
+- ``mouthTight75`` (weight 0.10) + ``mouthTight55`` (weight
+  0.05, centre 55% crop): the same 2,148-d handcrafted
+  features over a tighter mouth crop (centre 75% of the 96x96
+  mouth crop, resized back to 96x96; effective side 0.71*face
+  width instead of 0.95), RBF kernel ridge gamma=1/4000,
+  lambda=0.3, all-fake targets, full 1,728-vector int8-quantised
+  support. Added 2027-01-02 for tight-chip faces whose mouth
+  signal was diluted by the wide crop (NeuralTextures 339_392
+  scored 0.0003 in the shipped protocol); crop/weight choice used
+  dev member evidence with conservative weights and the untouched
+  benchmark only as a no-regression guardrail measurement. Shipped
+  12-frame re-run: AUC 0.9380 -> 0.9417, NeuralTextures 0.8919 ->
+  0.9006, no family regression; 339_392 itself still scores
+  near zero (0.0002).
 - ``mouthClipMeanDiff`` (weight 0.20): CLIP mouth embedding mean
   plus first-minus-last difference (768+768-d), RBF kernel ridge
   gamma=1/6000 on the same 768-support subset; hyperparameters and
@@ -108,7 +122,8 @@ def _support(cfg, sup=None):
     return arr
 
 
-def mouth_scores(cfg, hc_feat, clip_mouth_emb, clip_mouth_pair=None):
+def mouth_scores(cfg, hc_feat, clip_mouth_emb, clip_mouth_pair=None,
+                 tight_feat=None):
     """Raw member scores {name: score}; absent members are omitted.
 
     ``hc_feat`` is the 2,148-d handcrafted vector; ``clip_mouth_emb``
@@ -157,25 +172,71 @@ def mouth_scores(cfg, hc_feat, clip_mouth_emb, clip_mouth_pair=None):
                 out[extra["name"]] = float(
                     kern @ np.asarray(extra["coef"], float)
                     + extra["bias"])
+    tight_members = cfg.get("tight_members") or (
+        [cfg["tight_member"]] if cfg.get("tight_member") else [])
+    for tight in tight_members:
+        feat = (tight_feat.get(tight["name"])
+                if isinstance(tight_feat, dict) else tight_feat)
+        if feat is None:
+            continue
+        vec = np.asarray(feat, float)
+        if len(vec) == int(tight["dims"]):
+            mu_t = np.asarray(tight["feat_mu"], float)
+            sd_t = np.maximum(np.asarray(tight["feat_sd"], float), 1e-9)
+            sup_t = _support(cfg, tight["support"])
+            if sup_t is not None:
+                x = (vec - mu_t) / sd_t
+                d2 = np.maximum((x * x).sum() + (sup_t * sup_t).sum(1)
+                                - 2.0 * (sup_t @ x), 0)
+                kern = np.exp(-float(tight["gamma"]) * d2)
+                out[tight["name"]] = float(
+                    kern @ np.asarray(tight["coef"], float)
+                    + tight["bias"])
     return out
 
 
-def mouth_contribution(cfg, hc_feat, clip_mouth_emb, clip_mouth_pair=None):
+def mouth_contribution(cfg, hc_feat, clip_mouth_emb, clip_mouth_pair=None,
+                       tight_feat=None):
     """Weighted z-space contribution, or None if no member scored.
 
     Both members must score for the contribution to apply: the
     weights (0.30/0.10) were dev-selected for the pair, so a lone
     member is not silently substituted at pair weight.
     """
-    scores = mouth_scores(cfg, hc_feat, clip_mouth_emb, clip_mouth_pair)
+    scores = mouth_scores(cfg, hc_feat, clip_mouth_emb, clip_mouth_pair,
+                          tight_feat=tight_feat)
     members = list(cfg["members"])
     if cfg.get("clip_diff_member") is not None:
         members.append(cfg["clip_diff_member"])
+    tight_members = cfg.get("tight_members") or (
+        [cfg["tight_member"]] if cfg.get("tight_member") else [])
+    if tight_feat is not None:
+        members.extend(tight_members)
     if len(scores) != len(members):
         return None
     return float(sum(
         m["weight"] * (scores[m["name"]] - m["centre"]) / m["score_sd"]
         for m in members))
+
+
+def tight_mouth_crops(mouth, frac=0.75):
+    """Centre-crop mouth96 to ``frac`` and resize back to 96x96.
+
+    The wide mouth crop (side 0.95*face width) dilutes the mouth
+    signal on tight-chip faces; the tight member was trained on
+    exactly this derivation of the cached wide crops.
+    """
+    try:
+        import cv2
+    except Exception:
+        return None
+    if mouth is None or len(mouth) == 0:
+        return None
+    side = int(round(mouth.shape[1] * frac))
+    a = (mouth.shape[1] - side) // 2
+    return np.stack([cv2.resize(
+        mouth[i, a:a + side, a:a + side], (96, 96),
+        interpolation=cv2.INTER_LINEAR) for i in range(len(mouth))])
 
 
 # ------------------------------------------------------------------

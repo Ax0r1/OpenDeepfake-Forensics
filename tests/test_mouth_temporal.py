@@ -59,6 +59,15 @@ class TestMouthTemporal(unittest.TestCase):
         scores = mouth_scores(cfg, hc, emb, pair)
         self.assertEqual(set(scores),
                          {"mouthHcClip", "mouthHc", "mouthClipMeanDiff"})
+        tight_scores = mouth_scores(cfg, hc, emb, pair,
+                                    tight_feat={"mouthTight75": hc,
+                                                "mouthTight55": hc})
+        self.assertEqual(set(tight_scores),
+                         {"mouthHcClip", "mouthHc", "mouthClipMeanDiff",
+                          "mouthTight75", "mouthTight55"})
+        weights_t = {m["name"]: m["weight"] for m in cfg["tight_members"]}
+        self.assertAlmostEqual(weights_t["mouthTight75"], 0.10)
+        self.assertAlmostEqual(weights_t["mouthTight55"], 0.05)
         self.assertTrue(all(np.isfinite(v) for v in scores.values()))
         contrib = mouth_contribution(cfg, hc, emb, pair)
         self.assertIsNotNone(contrib)
