@@ -97,6 +97,11 @@ def load_mouth_config():
                 for k in ("gamma", "feat_mu", "feat_sd", "support",
                           "members"):
                     cfg[k]
+                if not cfg.get("tight_members"):
+                    tight_path = c.with_name("mouth_tight.json")
+                    if tight_path.is_file():
+                        tight = json.loads(tight_path.read_text())
+                        cfg["tight_members"] = tight["tight_members"]
                 return cfg
             except Exception:
                 return None
