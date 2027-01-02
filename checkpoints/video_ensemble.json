@@ -3,15 +3,15 @@
  "protocol": "FF++ c23; heads trained on 48 official train pairs (480 videos) + 96 additional identity-disjoint train pairs (960 videos, train2) for CLIP/DINO heads; joint head on 480; greedy ensemble weights (0.1 increments) and Platt calibration selected on 16 val pairs (160 videos); benchmark 20 pairs (200 videos) untouched, measurement only. 2 face crops/video. Generalisation member clipdinoT100 (ridge lambda=100, same train data) added 2026-12-31: selected by dev + leave-one-family-out proxy (LOFO mean 0.864->0.888, min 0.650->0.698; dev AUC 0.916->0.917; untouched benchmark AUC 0.908->0.912, cached-embedding reconstruction). No Celeb-DF training/tuning. Guarded pass 2026-12-31: clipdinoT1000 replaced by clipdinoT10000 (lambda=10000) and Platt bias re-selected on dev+LOFO only; dev AUC 0.917->0.918, LOFO mean 0.868->0.875/min 0.693->0.704, untouched benchmark AUC 0.913->0.912, TPR 0.781->0.794, TNR 0.900->0.875 (cached reconstruction). No Celeb-DF training/tuning; latest sealed Celeb-DF 60-video subset before this pass: AUC 0.89, EER 0.1667, TPR 0.30, TNR 0.9667. Overnight 2027-01-01: FaceShifter-inclusive clipdino ridge head (lambda=10000, trained on train+train2 all five families incl. FaceShifter, previously unused) added at weight 0.1, selected on dev+LOFO only, shipped Platt unchanged; like-for-like 4-frame reconstruction: dev AUC 0.885->0.891, EER 0.170->0.167, TNR 0.742->0.839, TPR 0.801->0.782; untouched benchmark AUC 0.873->0.878, EER 0.181->0.172, TPR 0.725 unchanged, TNR 0.900->0.925. SBI self-blend head (dev-SBI AUC 0.919) rejected: weaker transfer. No Celeb-DF training/tuning.",
  "weights": {
   "clipdinoT3000": 0.1,
-  "clipdinoT10000": 0.1,
+  "clipdinoT10000": 0.05,
   "core": 0.3,
-  "univfd": 0.2,
-  "joint": 0.2,
+  "univfd": 0.3,
+  "joint": 0.1,
   "cf": 0.2,
   "dinoT3000": 0.15,
   "clipT100": 0.0,
   "clipdinoT100": 0.05,
-  "clipdinoFS10000": 0.1,
+  "clipdinoFS10000": 0.05,
   "sbiSyn100": 0.2,
   "augClip100": 0.15,
   "patternClip1000": 0.1,
@@ -93,7 +93,7 @@
   }
  },
  "platt_a": 4.1209288776953565,
- "platt_b": 2.3703998138865607,
+ "platt_b": 2.470399813886561,
  "heads": {
   "clipdinoT1000": {
    "mu": [
@@ -122703,5 +122703,18 @@
    "lofo": "0.9134/0.8189"
   },
   "note": "4-frame reconstruction; NT still below 0.90; no Celeb-DF tuning"
+ },
+ "reweight_2027_01_02": {
+  "selection": "dev+LOFO only; benchmark measurement only",
+  "dev_auc": 0.9601,
+  "dev_balanced": 0.923,
+  "benchmark_4frame_reconstruction": {
+   "auc": 0.9578,
+   "eer": 0.1031,
+   "tpr_at_0.5": 0.787,
+   "tnr_at_0.5": 0.975,
+   "balanced": 0.872,
+   "neuraltextures_auc": 0.9187
+  }
  }
 }
