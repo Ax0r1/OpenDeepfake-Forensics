@@ -37,8 +37,10 @@ Writes benchmarks/av_testset_results.json + av_testset_manifest.csv.
 from __future__ import annotations
 
 import argparse
+import base64
 import csv
 import hashlib
+import io
 import json
 import sys
 from pathlib import Path
@@ -220,8 +222,22 @@ def load_identities():
         if r["stratum"] == "frll_real" and "neutral" in r["original_path"] \
                 and r["identity"] not in seen:
             seen.add(r["identity"])
-            img = np.asarray(Image.open(
-                ROOT / "samples/face_sample" / r["path"]).convert("RGB"))
+            path = ROOT / "samples/face_sample" / r["path"]
+            if path.is_file():
+                img = np.asarray(Image.open(path).convert("RGB"))
+            else:
+                # Sample JPEGs ship base64-encoded so they survive
+                # text-only repository pushes (CI has no images/ dir).
+                bundle = json.loads(
+                    (ROOT / "samples/face_sample/sample_images.json")
+                    .read_text(encoding="utf-8"))["images"]
+                entry = bundle[r["path"]]
+                data = base64.b64decode(entry["base64"])
+                if hashlib.sha256(data).hexdigest() != entry.get("sha256"):
+                    raise ValueError(
+                        f"sample image checksum mismatch: {r['path']}")
+                img = np.asarray(
+                    Image.open(io.BytesIO(data)).convert("RGB"))
             ids.append((r["identity"], img))
     return ids  # 12 identities
 
